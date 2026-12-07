@@ -13,6 +13,9 @@ Für jeden vorhandenen Ordner entsteht eine Empfehlung, wohin er beim Auflösen 
 zusammen     der Inhalt kommt direkt ins Ziel (der Name sagt nichts, was das Ziel nicht schon sagt)
 unterordner  der Ordner wandert mit seinem Namen ins Ziel („AXA“ → „02 Versicherungen/AXA“)
 je_datei     jede Datei und jeder Unterordner wird einzeln eingeordnet; Unklares kommt nach „00 Eingang/<Name>“
+bleibt       „so lassen“ – nur von Hand gewählt, nie empfohlen
+
+Für „Umbenennen oder verschieben“ gibt es außerdem die Liste aller Ordner bzw. Labels (``drive_alle``, ``gmail_alle``).
 """
 
 from __future__ import annotations
@@ -375,6 +378,14 @@ def drive_bestand(wurzel: Knoten, einordnungen: dict[str, Einordnung], struktur:
     return aus
 
 
+def drive_alle(wurzel: Knoten, struktur: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Alle Ordner (für „Umbenennen oder verschieben“) – mit Zahlen, ohne Empfehlung."""
+    top = oberste(struktur)
+    return [{"pfad": k.pfad, "dateien": k.direkte_anzahl(), "gesamt": k.gesamt_anzahl(), "groesse": k.gesamt_groesse(),
+             "unterordner": len([x for x in k.ordner if not ist_system(x)]), "struktur": in_struktur(k.pfad, top)}
+            for k in _sichtbare_ordner(wurzel)]
+
+
 # ---------------------------------------------------------------- Gmail
 
 def gmail_vorschlag(labels: list[dict[str, Any]], stichprobe: list[dict[str, Any]], nummern: bool = False
@@ -425,3 +436,13 @@ def gmail_bestand(labels: list[dict[str, Any]], proben: dict[str, list[dict[str,
                     "groesse": 0, "unterordner": sum(1 for n in namen if n.startswith(name + "/")),
                     "vorschlag": vorschlag, "genutzt_von": [], "dienst": False})
     return aus
+
+
+def gmail_alle(labels: list[dict[str, Any]], struktur: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Alle Labels (für „Umbenennen oder verschieben“) – mit Anzahl der Mails, ohne Empfehlung."""
+    top = oberste(struktur)
+    namen = [lab["name"] for lab in labels]
+    return [{"pfad": lab["name"], "dateien": int(lab.get("anzahl") or 0), "gesamt": int(lab.get("anzahl") or 0),
+             "groesse": 0, "unterordner": sum(1 for n in namen if n.startswith(lab["name"] + "/")),
+             "struktur": in_struktur(lab["name"], top)}
+            for lab in sorted(labels, key=lambda x: x["name"].casefold())]

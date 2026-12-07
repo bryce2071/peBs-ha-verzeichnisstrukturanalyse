@@ -1,5 +1,5 @@
-"""Gmail über IMAP (Zugang der Home-Assistant-Integration IMAP, App-Passwort): Labels lesen, anlegen, löschen,
-Mails zwischen Labels verschieben und in den Papierkorb legen.
+"""Gmail über IMAP (Zugang der Home-Assistant-Integration IMAP, App-Passwort): Labels lesen, anlegen, umbenennen,
+löschen, Mails zwischen Labels verschieben und in den Papierkorb legen.
 
 Alle Aufrufe blockieren – die Integration ruft sie im Executor auf. Mails werden nur mit BODY.PEEK gelesen (bleiben
 ungelesen); Inhalte werden nicht geladen, nur Absender, Betreff, Message-ID und Abmeldelink.
@@ -364,6 +364,20 @@ class GmailKonto:
         if da:
             self._bewegen([karte[m] for m in da], self._roh(nach), korb)
         return da, len(msgids) - len(da)
+
+    def label_umbenennen(self, alt: str, neu: str) -> None:
+        """Benennt ein Label um – Gmail nimmt seine Unterlabels mit, die Mails behalten es unter neuem Namen."""
+        self.ordner = self._liste()
+        alt_roh = self._roh(alt)
+        if alt.casefold() != neu.casefold() and any(o["name"].casefold() == neu.casefold() for o in self.ordner):
+            raise GmailFehler(f"Label „{neu}“ gibt es schon.")
+        if self._gewaehlt:
+            gewaehlt = dekodieren(self._gewaehlt[0]).casefold()
+            if gewaehlt == alt.casefold() or gewaehlt.startswith(alt.casefold() + "/"):
+                self._imap().close()
+                self._gewaehlt = None
+        self._ok(self._imap().rename(roh_zitieren(alt_roh), zitieren(neu)), f"Label „{alt}“ umbenennen")
+        self.ordner = self._liste()
 
     def label_loeschen(self, name: str) -> tuple[bool, str]:
         """Löscht ein leeres Label ohne Unterlabels. Rückgabe (gelöscht, Grund)."""

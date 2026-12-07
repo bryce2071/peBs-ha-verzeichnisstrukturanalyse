@@ -57,7 +57,22 @@ auswahl_setzen:
             - gmail
     auswahl:
       required: true
-      example: '[{"quelle": "Alte Ordner/Versicherung", "ziel": "02 Versicherungen", "art": "zusammen"}]'
+      example: '[{"quelle": "Alte Ordner/Versicherung", "ziel": "02 Versicherungen", "art": "zusammen"}, {"quelle": "Alte Ordner/Programme", "art": "bleibt"}]'
+      selector:
+        object:
+
+umbau_setzen:
+  fields:
+    ziel:
+      required: true
+      selector:
+        select:
+          options:
+            - drive
+            - gmail
+    auftraege:
+      required: true
+      example: '[{"quelle": "Tools", "ziel": "06 Technik/Programme"}]'
       selector:
         object:
 
@@ -70,8 +85,24 @@ vorschau:
           options:
             - drive
             - gmail
+    modus:
+      selector:
+        select:
+          options:
+            - aufloesen
+            - umbau
 
 aufloesen:
+  fields:
+    ziel:
+      required: true
+      selector:
+        select:
+          options:
+            - drive
+            - gmail
+
+umbauen:
   fields:
     ziel:
       required: true

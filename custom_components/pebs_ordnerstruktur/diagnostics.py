@@ -21,7 +21,9 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: ConfigE
             "vorschlag": len((zd.get("vorschlag") or {}).get("ordner") or []),
             "struktur": len((zd.get("struktur") or {}).get("ordner") or []),
             "auswahl": len(zd.get("auswahl") or []),
+            "umbau": len(zd.get("umbau") or []),
             "vorhanden": len(bestand.get("ordner") or []),
+            "alle": len(bestand.get("alle") or []),
             "dateien": bestand.get("dateien"),
             "fehler": bool(zd.get("fehler")),
         }

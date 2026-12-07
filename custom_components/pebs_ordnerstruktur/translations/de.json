@@ -126,7 +126,7 @@
     },
     "auswahl_setzen": {
       "name": "Auswahl setzen",
-      "description": "Welche vorhandenen Ordner bzw. Labels aufgelöst werden und wohin.",
+      "description": "Welche vorhandenen Ordner bzw. Labels aufgelöst werden und wohin. Das Ziel darf auch ein anderer oder neuer Ordner bzw. ein neues Label sein – es wird angelegt.",
       "fields": {
         "ziel": {
           "name": "Ziel",
@@ -134,17 +134,35 @@
         },
         "auswahl": {
           "name": "Auswahl",
-          "description": "Liste von Einträgen mit quelle, ziel und art (zusammen, unterordner oder je_datei)."
+          "description": "Liste von Einträgen mit quelle, ziel und art (zusammen, unterordner, je_datei oder bleibt = so lassen)."
+        }
+      }
+    },
+    "umbau_setzen": {
+      "name": "Umbenennen/Verschieben eintragen",
+      "description": "Aufträge für „Umbenennen oder verschieben“ – unabhängig von der neuen Struktur. Gibt es das Ziel schon, wird zusammengeführt.",
+      "fields": {
+        "ziel": {
+          "name": "Ziel",
+          "description": "drive = Synology Drive, gmail = Gmail."
+        },
+        "auftraege": {
+          "name": "Aufträge",
+          "description": "Liste von Einträgen mit quelle (vorhandener Ordner bzw. Label) und ziel (neuer vollständiger Pfad)."
         }
       }
     },
     "vorschau": {
       "name": "Vorschau berechnen",
-      "description": "Liest die Auswahl frisch ein, prüft Duplikate und zeigt, was beim Auflösen passiert – ohne etwas zu ändern.",
+      "description": "Liest die Auswahl bzw. die Aufträge frisch ein, prüft Duplikate und zeigt, was passiert – ohne etwas zu ändern.",
       "fields": {
         "ziel": {
           "name": "Ziel",
           "description": "drive = Synology Drive, gmail = Gmail."
+        },
+        "modus": {
+          "name": "Modus",
+          "description": "aufloesen = Vorhandenes auflösen (Standard), umbau = umbenennen oder verschieben."
         }
       }
     },
@@ -158,9 +176,19 @@
         }
       }
     },
+    "umbauen": {
+      "name": "Umbenennen/Verschieben ausführen",
+      "description": "Führt die zuletzt berechnete Vorschau zum Umbenennen oder Verschieben aus. Beim Zusammenführen kommen Duplikate in den Ordner _Duplikate bzw. in den Gmail-Papierkorb.",
+      "fields": {
+        "ziel": {
+          "name": "Ziel",
+          "description": "drive = Synology Drive, gmail = Gmail."
+        }
+      }
+    },
     "rueckgaengig": {
       "name": "Lauf rückgängig machen",
-      "description": "Dreht einen Lauf (Struktur angelegt oder Aufgelöst) anhand seines Protokolls zurück.",
+      "description": "Dreht einen Lauf (Struktur angelegt, Aufgelöst oder Umbenannt/verschoben) anhand seines Protokolls zurück.",
       "fields": {
         "lauf": {
           "name": "Lauf",

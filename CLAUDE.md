@@ -16,12 +16,12 @@
 - Das Repo ist öffentlich: keine echten Ordner-, Datei- oder Labelnamen, Mailadressen, Pfade der NAS oder Zugangsdaten in Code, Tests, Kommentaren oder Commits. Beispiele in `tests/beispiele.py` sind frei erfunden.
 - Echte Bestände nur in Home Assistant ansehen (Karte, Dienst `pebs_ordnerstruktur.daten`); in den Chat nur Zählwerte übernehmen, keine Namen.
 - Die Integration speichert keine Zugangsdaten: WebDAV und IMAP kommen aus den Einträgen der Integrationen WebDAV und IMAP.
-- Nichts ändern ohne OK des Nutzers: „überlegen“, „einlesen“ und „vorschau“ lesen nur; „anlegen“, „aufloesen“, „rueckgaengig“ und „duplikate_loeschen“ nur nach seiner ausdrücklichen Zustimmung auslösen.
+- Nichts ändern ohne OK des Nutzers: „überlegen“, „einlesen“, „auswahl_setzen“, „umbau_setzen“ und „vorschau“ lesen bzw. merken nur; „anlegen“, „aufloesen“, „umbauen“, „rueckgaengig“ und „duplikate_loeschen“ nur nach seiner ausdrücklichen Zustimmung auslösen.
 
 ## Aufbau
 
-- Reine Logik ohne Home Assistant (testbar mit `python -m pytest tests`): `ordnung.py` (Kategorien mit Stichwörtern und Domains, Einordnen von Namen, Dateien und Mails, Namensvergleich), `baum.py` (Ordnerbaum), `vorschlag.py` (Vorschlag und Empfehlungen für vorhandene Ordner/Labels), `plan.py` (Drive-Plan auf nachgebildetem Dateisystem, Duplikate, Namenskonflikte, Umkehren), `plan_mail.py` (Gmail-Plan, Duplikate über Message-ID, Umkehren), `mutf7.py` (IMAP-Namen).
+- Reine Logik ohne Home Assistant (testbar mit `python -m pytest tests`): `ordnung.py` (Kategorien mit Stichwörtern und Domains, Einordnen von Namen, Dateien und Mails, Namensvergleich), `baum.py` (Ordnerbaum), `vorschlag.py` (Vorschlag und Empfehlungen für vorhandene Ordner/Labels), `plan.py` (Drive-Plan auf nachgebildetem Dateisystem: Auflösen mit „so lassen“ und eigenen Zielen, Umbenennen/Verschieben, Duplikate, Namenskonflikte, Umkehren), `plan_mail.py` (Gmail-Plan: Auflösen, Umbenennen/Verschieben per RENAME, Duplikate über Message-ID, Umkehren), `mutf7.py` (IMAP-Namen).
 - Anbindung: `webdav.py` (PROPFIND, MKCOL, MOVE ohne Überschreiben, Löschen nur leerer Ordner, Prüfsummen), `gmail.py` (imaplib im Executor; Labels, MOVE, Papierkorb).
 - Home-Assistant-Teil: `koordinator.py` (Abläufe im Hintergrund, Läufe mit Protokoll in eigenen Stores, Rückgängig), `__init__.py` (Dienste, Websocket `pebs_ordnerstruktur/daten`, `/abonnieren`, `/lauf`), `config_flow.py`, `button.py`, `sensor.py`, `diagnostics.py`, Karte in `frontend/`.
-- Tests: `tests/ha_attrappe.py` (Home-Assistant-Schnittstellen), `tests/nas.py` (WebDAV im Speicher), `tests/postfach.py` (Gmail im Speicher); `tests/test_ablauf.py` spielt ganze Läufe samt Rückgängig durch.
+- Tests: `tests/ha_attrappe.py` (Home-Assistant-Schnittstellen), `tests/nas.py` (WebDAV im Speicher), `tests/postfach.py` (Gmail im Speicher); `tests/test_ablauf.py` und `tests/test_umbau.py` spielen ganze Läufe samt Rückgängig durch.
 - Neue Stichwörter in `ordnung.py` immer normalisiert (ä→ae …) und mit Blick auf Fallen („bank“ in „Datenbank“, „steuer“ in „Heizungssteuerung“) – dafür gibt es `nicht`; Testfall in `tests/test_logik.py` ergänzen.

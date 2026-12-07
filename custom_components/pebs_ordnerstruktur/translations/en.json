@@ -126,7 +126,7 @@
     },
     "auswahl_setzen": {
       "name": "Set selection",
-      "description": "Which existing folders or labels to dissolve and where to.",
+      "description": "Which existing folders or labels are dissolved and where to. The target may also be another or a new folder or label – it is created.",
       "fields": {
         "ziel": {
           "name": "Target",
@@ -134,17 +134,35 @@
         },
         "auswahl": {
           "name": "Selection",
-          "description": "List of entries with quelle, ziel and art."
+          "description": "List of entries with quelle, ziel and art (zusammen, unterordner, je_datei or bleibt = leave as is)."
+        }
+      }
+    },
+    "umbau_setzen": {
+      "name": "Set rename/move orders",
+      "description": "Orders for “rename or move” – independent of the new structure. If the target already exists, the folders are merged.",
+      "fields": {
+        "ziel": {
+          "name": "Target",
+          "description": "drive = Synology Drive, gmail = Gmail."
+        },
+        "auftraege": {
+          "name": "Orders",
+          "description": "List of entries with quelle (existing folder or label) and ziel (new full path)."
         }
       }
     },
     "vorschau": {
       "name": "Calculate preview",
-      "description": "Shows what dissolving would do, including duplicates – changes nothing.",
+      "description": "Reads the selection or the orders again, checks for duplicates and shows what will happen – without changing anything.",
       "fields": {
         "ziel": {
           "name": "Target",
           "description": "drive = Synology Drive, gmail = Gmail."
+        },
+        "modus": {
+          "name": "Mode",
+          "description": "aufloesen = dissolve existing folders (default), umbau = rename or move."
         }
       }
     },
@@ -158,9 +176,19 @@
         }
       }
     },
+    "umbauen": {
+      "name": "Run rename/move",
+      "description": "Runs the last calculated rename/move preview. When merging, duplicates go to the _Duplikate folder or to the Gmail trash.",
+      "fields": {
+        "ziel": {
+          "name": "Target",
+          "description": "drive = Synology Drive, gmail = Gmail."
+        }
+      }
+    },
     "rueckgaengig": {
       "name": "Undo run",
-      "description": "Reverts a run using its log.",
+      "description": "Reverts a run (structure created, dissolved or renamed/moved) using its log.",
       "fields": {
         "lauf": {
           "name": "Run",

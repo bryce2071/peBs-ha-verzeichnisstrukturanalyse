@@ -1,6 +1,6 @@
 """peBs Ordnerstruktur – neue Ordnerstruktur für Synology Drive und Gmail überlegen, nach deinem OK anlegen und alte
-Ordner bzw. Labels darin auflösen; Duplikate werden dabei aussortiert. Jeder Lauf steht in einer Liste und lässt sich
-rückgängig machen.
+Ordner bzw. Labels darin auflösen; Duplikate werden dabei aussortiert. Getrennt davon lassen sich einzelne Ordner bzw.
+Labels umbenennen oder verschieben. Jeder Lauf steht in einer Liste und lässt sich rückgängig machen.
 
 Zugang ohne eigene Zugangsdaten: Synology Drive über die Integration WebDAV, Gmail über die Integration IMAP
 (App-Passwort). Die Karte ``custom:pebs-ordnerstruktur-karte`` wird automatisch auf allen Dashboards geladen.
@@ -33,6 +33,8 @@ from .const import (
     DIENST_EINLESEN,
     DIENST_RUECKGAENGIG,
     DIENST_UEBERLEGEN,
+    DIENST_UMBAU,
+    DIENST_UMBAUEN,
     DIENST_VORSCHAU,
     DIENST_VORSCHLAG,
     DOMAIN,
@@ -61,6 +63,9 @@ SCHEMA_DATEN = vol.Schema({vol.Optional("ziel"): _ZIEL})
 SCHEMA_VORSCHLAG = vol.Schema({vol.Required("ziel"): _ZIEL, vol.Required("ordner"): _ORDNER})
 SCHEMA_ANLEGEN = vol.Schema({vol.Required("ziel"): _ZIEL, vol.Optional("ordner"): _ORDNER})
 SCHEMA_AUSWAHL = vol.Schema({vol.Required("ziel"): _ZIEL, vol.Required("auswahl"): vol.All(cv.ensure_list, [dict])})
+SCHEMA_UMBAU = vol.Schema({vol.Required("ziel"): _ZIEL, vol.Required("auftraege"): vol.All(cv.ensure_list, [dict])})
+SCHEMA_VORSCHAU = vol.Schema({vol.Required("ziel"): _ZIEL,
+                              vol.Optional("modus", default="aufloesen"): vol.In(["aufloesen", "umbau"])})
 SCHEMA_LAUF = vol.Schema({vol.Required("lauf"): cv.string})
 
 
@@ -101,11 +106,17 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     async def _auswahl(call: ServiceCall) -> ServiceResponse:
         return await (await _admin(hass, call)).async_auswahl_setzen(call.data["ziel"], call.data["auswahl"])
 
+    async def _umbau(call: ServiceCall) -> ServiceResponse:
+        return await (await _admin(hass, call)).async_umbau_setzen(call.data["ziel"], call.data["auftraege"])
+
     async def _vorschau(call: ServiceCall) -> ServiceResponse:
-        return await (await _admin(hass, call)).async_vorschau(call.data["ziel"])
+        return await (await _admin(hass, call)).async_vorschau(call.data["ziel"], call.data.get("modus", "aufloesen"))
 
     async def _aufloesen(call: ServiceCall) -> ServiceResponse:
         return await (await _admin(hass, call)).async_aufloesen(call.data["ziel"])
+
+    async def _umbauen(call: ServiceCall) -> ServiceResponse:
+        return await (await _admin(hass, call)).async_umbauen(call.data["ziel"])
 
     async def _rueckgaengig(call: ServiceCall) -> ServiceResponse:
         return await (await _admin(hass, call)).async_rueckgaengig(call.data["lauf"])
@@ -128,8 +139,10 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     anmelden(DIENST_VORSCHLAG, _vorschlag, SCHEMA_VORSCHLAG, optional)
     anmelden(DIENST_ANLEGEN, _anlegen, SCHEMA_ANLEGEN, optional)
     anmelden(DIENST_AUSWAHL, _auswahl, SCHEMA_AUSWAHL, optional)
-    anmelden(DIENST_VORSCHAU, _vorschau, SCHEMA_ZIEL, optional)
+    anmelden(DIENST_UMBAU, _umbau, SCHEMA_UMBAU, optional)
+    anmelden(DIENST_VORSCHAU, _vorschau, SCHEMA_VORSCHAU, optional)
     anmelden(DIENST_AUFLOESEN, _aufloesen, SCHEMA_ZIEL, optional)
+    anmelden(DIENST_UMBAUEN, _umbauen, SCHEMA_ZIEL, optional)
     anmelden(DIENST_RUECKGAENGIG, _rueckgaengig, SCHEMA_LAUF, optional)
     anmelden(DIENST_DUPLIKATE_LOESCHEN, _duplikate, SCHEMA_LAUF, optional)
     anmelden(DIENST_ABBRECHEN, _abbrechen, SCHEMA_ZIEL, optional)

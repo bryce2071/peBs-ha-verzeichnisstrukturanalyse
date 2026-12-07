@@ -136,6 +136,24 @@ class FakeIMAP:
             d["labels"].discard(name)
         return "OK", [b"Success"]
 
+    def rename(self, alt: Any, neu: Any) -> tuple[str, list[bytes]]:
+        """Wie Gmail: Unterlabels gehen mit, fehlende Oberlabels entstehen, die Mails behalten das Label."""
+        a, n = _name(alt), _name(neu)
+        if a not in self.p.labels:
+            return "NO", [b"[NONEXISTENT] Unknown Mailbox"]
+        if n in self.p.labels and n.casefold() != a.casefold():
+            return "NO", [b"[ALREADYEXISTS] Duplicate folder name"]
+        betroffen = sorted(x for x in self.p.labels if x == a or x.startswith(a + "/"))
+        self.p.labels -= set(betroffen)
+        for x in betroffen:
+            y = n + x[len(a):]
+            self.p.label(y)
+            self.p._uids[y] = self.p._uids.pop(x, {})
+            self.p._naechste[y] = self.p._naechste.pop(x, 1)
+        for d in self.p.mails.values():
+            d["labels"] = {n + lab[len(a):] if lab == a or lab.startswith(a + "/") else lab for lab in d["labels"]}
+        return "OK", [b"Success"]
+
     def uid(self, befehl: str, *args: Any) -> tuple[str, list[Any]]:
         self.p.befehle.append(befehl)
         ordner = self.gewaehlt or ""

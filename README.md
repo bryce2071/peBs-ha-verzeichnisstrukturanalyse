@@ -2,12 +2,12 @@
 
 Home-Assistant-Integration, die für **Synology Drive** und **Gmail** eine neue, übersichtliche Ordner- bzw.
 Labelstruktur überlegt, sie nach deinem OK anlegt und alte Ordner bzw. Labels darin auflöst. Duplikate werden dabei
-aussortiert. Jeder Lauf steht in einer Liste und lässt sich rückgängig machen.
+aussortiert. Getrennt davon lassen sich einzelne Ordner bzw. Labels umbenennen oder verschieben. Jeder Lauf steht in
+einer Liste und lässt sich rückgängig machen.
 
 ## So läuft es ab
 
-Für Drive und Gmail gibt es je einen Knopf **„Struktur neu überlegen“**. Danach geht es in der Karte in drei Schritten
-weiter:
+Für Drive und Gmail gibt es je einen Knopf **„Struktur neu überlegen“**. Die Karte hat je Ziel drei getrennte Punkte:
 
 1. **Neue Struktur**: Die Integration liest alle Ordner und Dateinamen (Gmail: alle Labels und eine Stichprobe der
    Mails) und schlägt eine Struktur vor, etwa `00 Eingang`, `01 Finanzen/Konten & Karten`, `02 Versicherungen` oder
@@ -20,9 +20,18 @@ weiter:
    - **Als Unterordner**: Der Ordner wandert mit seinem Namen mit, zum Beispiel `AXA` → `02 Versicherungen/AXA`.
    - **Einzeln einsortieren**: Jede Datei bzw. Mail und jeder Unterordner wird für sich eingeordnet. Was sich nicht
      zuordnen lässt, kommt geordnet nach `00 Eingang/<Ordnername>` (Gmail: `Sonstiges/<Label>`).
-3. **Vorschau**: Die Integration liest die Auswahl frisch ein, prüft auf Duplikate und zeigt, was passiert:
-   verschobene Dateien, aufgelöste Ordner, Duplikate, Umbenennungen und Hinweise. Erst nach deiner Bestätigung
-   startet **„Jetzt auflösen“**.
+   - **So lassen – nichts ändern**: Der Ordner bleibt, wie und wo er ist – auch wenn sein Oberordner aufgelöst wird.
+     Ein Unterordner, den du unter einem gewählten Oberordner anhakst, steht deshalb gleich auf „so lassen“.
+
+   Als Ziel geht neben den Ordnern der neuen Struktur auch **„Anderer oder neuer Ordner …“**: Pfad eintippen, zum
+   Beispiel `06 Technik/Programme` – fehlt der Ordner, wird er angelegt. Die **Vorschau** liest die Auswahl frisch
+   ein, prüft auf Duplikate und zeigt, was passiert: verschobene Dateien, aufgelöste Ordner, Duplikate,
+   Umbenennungen und Hinweise. Erst nach deiner Bestätigung startet **„Jetzt auflösen“**.
+3. **Umbenennen oder verschieben**: unabhängig von der neuen Struktur einzelne oder mehrere Ordner bzw. Labels
+   gezielt umbenennen oder an eine andere Stelle schieben. Anhaken, neuen Namen und/oder Ort eintragen (leer = bleibt
+   am Ort, `/` = oberste Ebene); für mehrere angehakte Ordner lässt sich ein Ort auf einmal setzen. Fehlende
+   Oberordner werden angelegt; gibt es das Ziel schon, wird zusammengeführt (Duplikate wie beim Auflösen). Auch hier
+   kommt erst eine eigene Vorschau, dann **„Jetzt umbenennen/verschieben“**. Verschoben wird, nicht kopiert.
 
 Im Reiter **„Läufe“** steht jeder Lauf mit Ergebnis und Protokoll. Dort gibt es **„Rückgängig machen“** und für
 Drive **„Duplikate endgültig löschen“**.
@@ -46,7 +55,8 @@ eine von Claude überarbeitete, über den Dienst `pebs_ordnerstruktur.vorschlag_
   werden nur alte Ordner, die danach leer sind, bis auf Systemmüll wie `.DS_Store` oder `Thumbs.db`. Gleiche Namen mit
   anderem Inhalt bekommen „ (2)“ angehängt; nichts wird überschrieben.
 - **Gmail:** Mails werden zwischen Labels umsortiert und bleiben in „Alle Nachrichten“. Doppelte Mails (gleiche
-  Message-ID) kommen in den Papierkorb, den Gmail nach 30 Tagen leert. Leere alte Labels werden gelöscht.
+  Message-ID) kommen in den Papierkorb, den Gmail nach 30 Tagen leert. Leere alte Labels werden gelöscht. Ein
+  Label umbenennen oder verschieben nutzt das Umbenennen von Gmail – Unterlabels gehen mit.
 - **Rückgängig:** Jeder Lauf hat ein Protokoll; „Rückgängig machen“ dreht ihn damit zurück. Das gilt auch für
   abgebrochene Läufe.
 - **Hinweise:** Nennt eine andere Integration einen Drive-Ordner in ihren Einstellungen, ist er markiert. Ordner,
@@ -90,6 +100,8 @@ type: custom:pebs-ordnerstruktur-karte
 
 ## Dienste
 
-`ueberlegen`, `einlesen`, `vorschlag_setzen`, `anlegen`, `auswahl_setzen`, `vorschau`, `aufloesen`, `rueckgaengig`,
-`duplikate_loeschen`, `abbrechen` und `daten` (liefert Vorschlag, Struktur, Auswahl, Vorschau, vorhandene Ordner und
-Läufe). Die Felder beschreibt die Dienst-Ansicht in Home Assistant.
+`ueberlegen`, `einlesen`, `vorschlag_setzen`, `anlegen`, `auswahl_setzen` (Art `zusammen`, `unterordner`,
+`je_datei` oder `bleibt`), `umbau_setzen` (Aufträge `{quelle, ziel}` für „Umbenennen oder verschieben“), `vorschau`
+(mit `modus: aufloesen` oder `umbau`), `aufloesen`, `umbauen`, `rueckgaengig`, `duplikate_loeschen`, `abbrechen` und
+`daten` (liefert Vorschlag, Struktur, Auswahl, Aufträge, Vorschau, vorhandene Ordner und Läufe). Die Felder beschreibt
+die Dienst-Ansicht in Home Assistant.
