@@ -15,7 +15,7 @@
  */
 (() => {
   const TAG = "pebs-ordnerstruktur-karte";
-  const VERSION = "1.0.0";
+  const VERSION = "1.0.1";
   if (customElements.get(TAG)) return;
 
   const DOMAIN = "pebs_ordnerstruktur";

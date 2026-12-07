@@ -38,6 +38,9 @@ def test_dienste_und_uebersetzungen() -> None:
         felder = set(t["config"]["step"]["user"]["data"])
         assert felder == set(t["options"]["step"]["init"]["data"])
         assert set(t["config"]["error"]) >= {"keine_quelle", "webdav_zugang", "drive_fehlt", "imap_zugang"}
+        # hassfest: {…} gilt als Platzhalter und muss ein gültiger Name sein
+        for platzhalter in re.findall(r"\{([^}]*)\}", json.dumps(t, ensure_ascii=False)):
+            assert re.fullmatch(r"[a-zA-Z_][a-zA-Z0-9_]*", platzhalter), (sprache, platzhalter)
         assert set(t["entity"]["sensor"]["phase"]["state"]) == {"neu", "vorschlag", "angelegt", "vorschau", "laeuft",
                                                                   "fehler"}
 

@@ -106,7 +106,7 @@
         },
         "ordner": {
           "name": "Folders",
-          "description": "List of paths or objects {pfad, kat, unter, wahl}."
+          "description": "List of paths or objects with pfad, kat, unter and wahl."
         }
       }
     },
@@ -134,7 +134,7 @@
         },
         "auswahl": {
           "name": "Selection",
-          "description": "List of {quelle, ziel, art}."
+          "description": "List of entries with quelle, ziel and art."
         }
       }
     },

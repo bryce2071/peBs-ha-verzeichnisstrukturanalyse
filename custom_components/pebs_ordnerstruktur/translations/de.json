@@ -106,7 +106,7 @@
         },
         "ordner": {
           "name": "Ordner",
-          "description": "Liste von Pfaden oder Objekten {pfad, kat, unter, wahl}."
+          "description": "Liste von Pfaden oder Objekten mit pfad, kat, unter und wahl."
         }
       }
     },
@@ -134,7 +134,7 @@
         },
         "auswahl": {
           "name": "Auswahl",
-          "description": "Liste von {quelle, ziel, art}; art: zusammen, unterordner oder je_datei."
+          "description": "Liste von Einträgen mit quelle, ziel und art (zusammen, unterordner oder je_datei)."
         }
       }
     },
