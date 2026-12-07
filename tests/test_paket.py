@@ -28,6 +28,14 @@ def test_manifest() -> None:
     assert json.loads((WURZEL / "hacs.json").read_text(encoding="utf-8"))["name"] == m["name"]
 
 
+def _texte(wert: object) -> list[str]:
+    if isinstance(wert, str):
+        return [wert]
+    if isinstance(wert, dict):
+        return [t for v in wert.values() for t in _texte(v)]
+    return []
+
+
 def test_dienste_und_uebersetzungen() -> None:
     dienste = yaml.safe_load((PAKET / "services.yaml").read_text(encoding="utf-8"))
     for sprache in ("de", "en"):
@@ -38,9 +46,10 @@ def test_dienste_und_uebersetzungen() -> None:
         felder = set(t["config"]["step"]["user"]["data"])
         assert felder == set(t["options"]["step"]["init"]["data"])
         assert set(t["config"]["error"]) >= {"keine_quelle", "webdav_zugang", "drive_fehlt", "imap_zugang"}
-        # hassfest: {…} gilt als Platzhalter und muss ein gültiger Name sein
-        for platzhalter in re.findall(r"\{([^}]*)\}", json.dumps(t, ensure_ascii=False)):
-            assert re.fullmatch(r"[a-zA-Z_][a-zA-Z0-9_]*", platzhalter), (sprache, platzhalter)
+        # hassfest: {…} in Texten gilt als Platzhalter und muss ein gültiger Name sein
+        for text in _texte(t):
+            for platzhalter in re.findall(r"\{([^}]*)\}", text):
+                assert re.fullmatch(r"[a-zA-Z_][a-zA-Z0-9_]*", platzhalter), (sprache, text)
         assert set(t["entity"]["sensor"]["phase"]["state"]) == {"neu", "vorschlag", "angelegt", "vorschau", "laeuft",
                                                                   "fehler"}
 
