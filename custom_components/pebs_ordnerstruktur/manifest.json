@@ -1,0 +1,15 @@
+{
+  "domain": "pebs_ordnerstruktur",
+  "name": "peBs Ordnerstruktur",
+  "after_dependencies": ["imap", "webdav"],
+  "codeowners": ["@bryce2071"],
+  "config_flow": true,
+  "dependencies": ["frontend", "http", "websocket_api"],
+  "documentation": "https://github.com/bryce2071/pebs-ha-verzeichnisstrukturanalyse",
+  "integration_type": "service",
+  "iot_class": "local_polling",
+  "issue_tracker": "https://github.com/bryce2071/pebs-ha-verzeichnisstrukturanalyse/issues",
+  "requirements": [],
+  "single_config_entry": true,
+  "version": "1.0.0"
+}

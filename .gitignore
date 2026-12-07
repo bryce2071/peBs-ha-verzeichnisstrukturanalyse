@@ -1,0 +1,9 @@
+__pycache__/
+*.pyc
+.DS_Store
+.ruff_cache/
+.pytest_cache/
+# Echte Ordnerlisten, Mails und Exporte gehören nicht ins Repo
+daten/
+export*.json
+*.eml

@@ -1,0 +1,117 @@
+ueberlegen:
+  fields:
+    ziel:
+      required: true
+      selector:
+        select:
+          options:
+            - drive
+            - gmail
+
+einlesen:
+  fields:
+    ziel:
+      required: true
+      selector:
+        select:
+          options:
+            - drive
+            - gmail
+
+vorschlag_setzen:
+  fields:
+    ziel:
+      required: true
+      selector:
+        select:
+          options:
+            - drive
+            - gmail
+    ordner:
+      required: true
+      example: '["00 Eingang", "01 Finanzen", "01 Finanzen/Konten & Karten"]'
+      selector:
+        object:
+
+anlegen:
+  fields:
+    ziel:
+      required: true
+      selector:
+        select:
+          options:
+            - drive
+            - gmail
+    ordner:
+      selector:
+        object:
+
+auswahl_setzen:
+  fields:
+    ziel:
+      required: true
+      selector:
+        select:
+          options:
+            - drive
+            - gmail
+    auswahl:
+      required: true
+      example: '[{"quelle": "Alte Ordner/Versicherung", "ziel": "02 Versicherungen", "art": "zusammen"}]'
+      selector:
+        object:
+
+vorschau:
+  fields:
+    ziel:
+      required: true
+      selector:
+        select:
+          options:
+            - drive
+            - gmail
+
+aufloesen:
+  fields:
+    ziel:
+      required: true
+      selector:
+        select:
+          options:
+            - drive
+            - gmail
+
+rueckgaengig:
+  fields:
+    lauf:
+      required: true
+      example: 20261207-131500-drive-aufloesen
+      selector:
+        text:
+
+duplikate_loeschen:
+  fields:
+    lauf:
+      required: true
+      example: 20261207-131500-drive-aufloesen
+      selector:
+        text:
+
+abbrechen:
+  fields:
+    ziel:
+      required: true
+      selector:
+        select:
+          options:
+            - drive
+            - gmail
+
+daten:
+  fields:
+    ziel:
+      selector:
+        select:
+          options:
+            - drive
+            - gmail

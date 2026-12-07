@@ -1,0 +1,202 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "peBs Ordnerstruktur",
+        "description": "Neue Ordnerstruktur für Synology Drive und Gmail überlegen, nach deinem OK anlegen und alte Ordner bzw. Labels darin auflösen. Genutzt werden die Zugänge der Integrationen WebDAV und IMAP – es werden keine eigenen Zugangsdaten gespeichert.",
+        "data": {
+          "webdav_eintrag": "Synology Drive: WebDAV-Verbindung",
+          "drive_ordner": "Drive-Ordner",
+          "imap_eintrag": "Gmail: IMAP-Postfach",
+          "nummern": "Hauptordner in Drive nummerieren",
+          "nummern_gmail": "Hauptlabels in Gmail nummerieren"
+        },
+        "data_description": {
+          "webdav_eintrag": "Verbindung der Integration WebDAV zur NAS – ihr Benutzer muss den Drive-Ordner lesen und schreiben dürfen. „nicht verwenden“ schaltet Synology Drive ab.",
+          "drive_ordner": "Pfad in WebDAV. „Meine Dateien“ in Synology Drive liegt unter /home/Drive, ein Teamordner direkt unter seinem Namen (z. B. /Dokumente).",
+          "imap_eintrag": "Postfach der Integration IMAP (Gmail mit App-Passwort). „nicht verwenden“ schaltet Gmail ab.",
+          "nummern": "„01 Finanzen“, „02 Versicherungen“ … – dann stehen die Ordner überall in derselben Reihenfolge.",
+          "nummern_gmail": "Meist nicht nötig – Gmail sortiert Labels alphabetisch."
+        }
+      }
+    },
+    "error": {
+      "keine_quelle": "Weder eine WebDAV-Verbindung noch ein IMAP-Postfach gefunden – bitte zuerst die Integration WebDAV bzw. IMAP einrichten.",
+      "webdav_zugang": "WebDAV lehnt Benutzer oder Passwort ab.",
+      "webdav_fehler": "Die NAS ist über WebDAV nicht erreichbar.",
+      "drive_fehlt": "Diesen Ordner gibt es auf der NAS nicht (über WebDAV gesehen).",
+      "imap_zugang": "Anmeldung am Postfach fehlgeschlagen – App-Passwort der IMAP-Integration prüfen.",
+      "kein_gmail": "Das Postfach ist kein Gmail-Postfach."
+    },
+    "abort": {
+      "single_instance_allowed": "peBs Ordnerstruktur ist schon eingerichtet."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "peBs Ordnerstruktur",
+        "data": {
+          "webdav_eintrag": "Synology Drive: WebDAV-Verbindung",
+          "drive_ordner": "Drive-Ordner",
+          "imap_eintrag": "Gmail: IMAP-Postfach",
+          "nummern": "Hauptordner in Drive nummerieren",
+          "nummern_gmail": "Hauptlabels in Gmail nummerieren"
+        },
+        "data_description": {
+          "webdav_eintrag": "Verbindung der Integration WebDAV zur NAS – ihr Benutzer muss den Drive-Ordner lesen und schreiben dürfen. „nicht verwenden“ schaltet Synology Drive ab.",
+          "drive_ordner": "Pfad in WebDAV. „Meine Dateien“ in Synology Drive liegt unter /home/Drive, ein Teamordner direkt unter seinem Namen (z. B. /Dokumente).",
+          "imap_eintrag": "Postfach der Integration IMAP (Gmail mit App-Passwort). „nicht verwenden“ schaltet Gmail ab.",
+          "nummern": "„01 Finanzen“, „02 Versicherungen“ … – dann stehen die Ordner überall in derselben Reihenfolge.",
+          "nummern_gmail": "Meist nicht nötig – Gmail sortiert Labels alphabetisch."
+        }
+      }
+    },
+    "error": {
+      "keine_quelle": "Weder eine WebDAV-Verbindung noch ein IMAP-Postfach gefunden – bitte zuerst die Integration WebDAV bzw. IMAP einrichten.",
+      "webdav_zugang": "WebDAV lehnt Benutzer oder Passwort ab.",
+      "webdav_fehler": "Die NAS ist über WebDAV nicht erreichbar.",
+      "drive_fehlt": "Diesen Ordner gibt es auf der NAS nicht (über WebDAV gesehen).",
+      "imap_zugang": "Anmeldung am Postfach fehlgeschlagen – App-Passwort der IMAP-Integration prüfen.",
+      "kein_gmail": "Das Postfach ist kein Gmail-Postfach."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "phase": {
+        "state": {
+          "neu": "Noch nichts überlegt",
+          "vorschlag": "Vorschlag wartet auf OK",
+          "angelegt": "Struktur angelegt",
+          "vorschau": "Vorschau bereit",
+          "laeuft": "Läuft",
+          "fehler": "Fehler"
+        }
+      }
+    }
+  },
+  "services": {
+    "ueberlegen": {
+      "name": "Struktur neu überlegen",
+      "description": "Liest Synology Drive bzw. Gmail ein und schlägt eine neue Ordner- bzw. Labelstruktur vor (wie der Knopf). Läuft im Hintergrund.",
+      "fields": {
+        "ziel": {
+          "name": "Ziel",
+          "description": "drive = Synology Drive, gmail = Gmail."
+        }
+      }
+    },
+    "einlesen": {
+      "name": "Neu einlesen",
+      "description": "Liest die vorhandenen Ordner bzw. Labels neu ein, ohne einen neuen Vorschlag zu machen.",
+      "fields": {
+        "ziel": {
+          "name": "Ziel",
+          "description": "drive = Synology Drive, gmail = Gmail."
+        }
+      }
+    },
+    "vorschlag_setzen": {
+      "name": "Vorschlag setzen",
+      "description": "Ersetzt den Vorschlag durch eine eigene Liste von Ordnern bzw. Labels (z. B. von Claude überarbeitet). Der Auffangordner (00 Eingang bzw. Sonstiges) muss dabei sein.",
+      "fields": {
+        "ziel": {
+          "name": "Ziel",
+          "description": "drive = Synology Drive, gmail = Gmail."
+        },
+        "ordner": {
+          "name": "Ordner",
+          "description": "Liste von Pfaden oder Objekten {pfad, kat, unter, wahl}."
+        }
+      }
+    },
+    "anlegen": {
+      "name": "Struktur anlegen (OK)",
+      "description": "Legt die vorgeschlagenen Ordner bzw. Labels an – dein OK zum Vorschlag.",
+      "fields": {
+        "ziel": {
+          "name": "Ziel",
+          "description": "drive = Synology Drive, gmail = Gmail."
+        },
+        "ordner": {
+          "name": "Ordner",
+          "description": "Optional: geänderte Liste (sonst der gespeicherte Vorschlag)."
+        }
+      }
+    },
+    "auswahl_setzen": {
+      "name": "Auswahl setzen",
+      "description": "Welche vorhandenen Ordner bzw. Labels aufgelöst werden und wohin.",
+      "fields": {
+        "ziel": {
+          "name": "Ziel",
+          "description": "drive = Synology Drive, gmail = Gmail."
+        },
+        "auswahl": {
+          "name": "Auswahl",
+          "description": "Liste von {quelle, ziel, art}; art: zusammen, unterordner oder je_datei."
+        }
+      }
+    },
+    "vorschau": {
+      "name": "Vorschau berechnen",
+      "description": "Liest die Auswahl frisch ein, prüft Duplikate und zeigt, was beim Auflösen passiert – ohne etwas zu ändern.",
+      "fields": {
+        "ziel": {
+          "name": "Ziel",
+          "description": "drive = Synology Drive, gmail = Gmail."
+        }
+      }
+    },
+    "aufloesen": {
+      "name": "Auflösen",
+      "description": "Führt die zuletzt berechnete Vorschau aus. Duplikate wandern in den Ordner _Duplikate bzw. in den Gmail-Papierkorb.",
+      "fields": {
+        "ziel": {
+          "name": "Ziel",
+          "description": "drive = Synology Drive, gmail = Gmail."
+        }
+      }
+    },
+    "rueckgaengig": {
+      "name": "Lauf rückgängig machen",
+      "description": "Dreht einen Lauf (Struktur angelegt oder Aufgelöst) anhand seines Protokolls zurück.",
+      "fields": {
+        "lauf": {
+          "name": "Lauf",
+          "description": "Kennung des Laufs (steht in der Karte und im Dienst „Daten abrufen“)."
+        }
+      }
+    },
+    "duplikate_loeschen": {
+      "name": "Duplikate endgültig löschen",
+      "description": "Löscht den Duplikate-Ordner eines Drive-Laufs (in den Papierkorb der NAS, wenn er eingeschaltet ist). Danach kommen diese Duplikate auch mit „Rückgängig“ nicht zurück.",
+      "fields": {
+        "lauf": {
+          "name": "Lauf",
+          "description": "Kennung des Laufs."
+        }
+      }
+    },
+    "abbrechen": {
+      "name": "Abbrechen",
+      "description": "Hält den laufenden Ablauf nach dem aktuellen Schritt an – Erledigtes bleibt im Protokoll und lässt sich rückgängig machen.",
+      "fields": {
+        "ziel": {
+          "name": "Ziel",
+          "description": "drive = Synology Drive, gmail = Gmail."
+        }
+      }
+    },
+    "daten": {
+      "name": "Daten abrufen",
+      "description": "Vorschlag, Struktur, Auswahl, Vorschau, vorhandene Ordner und Läufe (z. B. für Claude).",
+      "fields": {
+        "ziel": {
+          "name": "Ziel",
+          "description": "drive oder gmail; leer = beide."
+        }
+      }
+    }
+  }
+}

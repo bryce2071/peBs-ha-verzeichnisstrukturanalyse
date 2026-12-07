@@ -1,0 +1,202 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "peBs Ordnerstruktur",
+        "description": "Propose a new folder structure for Synology Drive and Gmail, create it after your OK and dissolve old folders or labels into it. Uses the WebDAV and IMAP integrations – no own credentials are stored.",
+        "data": {
+          "webdav_eintrag": "Synology Drive: WebDAV connection",
+          "drive_ordner": "Drive folder",
+          "imap_eintrag": "Gmail: IMAP mailbox",
+          "nummern": "Number the top folders in Drive",
+          "nummern_gmail": "Number the top labels in Gmail"
+        },
+        "data_description": {
+          "webdav_eintrag": "Connection of the WebDAV integration – its user must be able to read and write the Drive folder.",
+          "drive_ordner": "Path in WebDAV. Synology Drive “My Files” is /home/Drive, a team folder sits under its own name.",
+          "imap_eintrag": "Mailbox of the IMAP integration (Gmail with app password).",
+          "nummern": "“01 Finanzen”, “02 Versicherungen” … keeps the folders in a fixed order.",
+          "nummern_gmail": "Usually not needed – Gmail sorts labels alphabetically."
+        }
+      }
+    },
+    "error": {
+      "keine_quelle": "No WebDAV connection and no IMAP mailbox found – set up the WebDAV or IMAP integration first.",
+      "webdav_zugang": "WebDAV rejects user or password.",
+      "webdav_fehler": "The NAS cannot be reached via WebDAV.",
+      "drive_fehlt": "This folder does not exist on the NAS (as seen via WebDAV).",
+      "imap_zugang": "Mailbox login failed – check the app password of the IMAP integration.",
+      "kein_gmail": "The mailbox is not a Gmail mailbox."
+    },
+    "abort": {
+      "single_instance_allowed": "peBs Ordnerstruktur is already set up."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "peBs Ordnerstruktur",
+        "data": {
+          "webdav_eintrag": "Synology Drive: WebDAV connection",
+          "drive_ordner": "Drive folder",
+          "imap_eintrag": "Gmail: IMAP mailbox",
+          "nummern": "Number the top folders in Drive",
+          "nummern_gmail": "Number the top labels in Gmail"
+        },
+        "data_description": {
+          "webdav_eintrag": "Connection of the WebDAV integration – its user must be able to read and write the Drive folder.",
+          "drive_ordner": "Path in WebDAV. Synology Drive “My Files” is /home/Drive, a team folder sits under its own name.",
+          "imap_eintrag": "Mailbox of the IMAP integration (Gmail with app password).",
+          "nummern": "“01 Finanzen”, “02 Versicherungen” … keeps the folders in a fixed order.",
+          "nummern_gmail": "Usually not needed – Gmail sorts labels alphabetically."
+        }
+      }
+    },
+    "error": {
+      "keine_quelle": "No WebDAV connection and no IMAP mailbox found – set up the WebDAV or IMAP integration first.",
+      "webdav_zugang": "WebDAV rejects user or password.",
+      "webdav_fehler": "The NAS cannot be reached via WebDAV.",
+      "drive_fehlt": "This folder does not exist on the NAS (as seen via WebDAV).",
+      "imap_zugang": "Mailbox login failed – check the app password of the IMAP integration.",
+      "kein_gmail": "The mailbox is not a Gmail mailbox."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "phase": {
+        "state": {
+          "neu": "Nothing yet",
+          "vorschlag": "Proposal waiting for OK",
+          "angelegt": "Structure created",
+          "vorschau": "Preview ready",
+          "laeuft": "Running",
+          "fehler": "Error"
+        }
+      }
+    }
+  },
+  "services": {
+    "ueberlegen": {
+      "name": "Rethink structure",
+      "description": "Reads Synology Drive or Gmail and proposes a new folder or label structure.",
+      "fields": {
+        "ziel": {
+          "name": "Target",
+          "description": "drive = Synology Drive, gmail = Gmail."
+        }
+      }
+    },
+    "einlesen": {
+      "name": "Re-read",
+      "description": "Re-reads the existing folders or labels without a new proposal.",
+      "fields": {
+        "ziel": {
+          "name": "Target",
+          "description": "drive = Synology Drive, gmail = Gmail."
+        }
+      }
+    },
+    "vorschlag_setzen": {
+      "name": "Set proposal",
+      "description": "Replaces the proposal with your own list of folders or labels.",
+      "fields": {
+        "ziel": {
+          "name": "Target",
+          "description": "drive = Synology Drive, gmail = Gmail."
+        },
+        "ordner": {
+          "name": "Folders",
+          "description": "List of paths or objects {pfad, kat, unter, wahl}."
+        }
+      }
+    },
+    "anlegen": {
+      "name": "Create structure (OK)",
+      "description": "Creates the proposed folders or labels.",
+      "fields": {
+        "ziel": {
+          "name": "Target",
+          "description": "drive = Synology Drive, gmail = Gmail."
+        },
+        "ordner": {
+          "name": "Folders",
+          "description": "Optional: edited list."
+        }
+      }
+    },
+    "auswahl_setzen": {
+      "name": "Set selection",
+      "description": "Which existing folders or labels to dissolve and where to.",
+      "fields": {
+        "ziel": {
+          "name": "Target",
+          "description": "drive = Synology Drive, gmail = Gmail."
+        },
+        "auswahl": {
+          "name": "Selection",
+          "description": "List of {quelle, ziel, art}."
+        }
+      }
+    },
+    "vorschau": {
+      "name": "Calculate preview",
+      "description": "Shows what dissolving would do, including duplicates – changes nothing.",
+      "fields": {
+        "ziel": {
+          "name": "Target",
+          "description": "drive = Synology Drive, gmail = Gmail."
+        }
+      }
+    },
+    "aufloesen": {
+      "name": "Dissolve",
+      "description": "Runs the last calculated preview.",
+      "fields": {
+        "ziel": {
+          "name": "Target",
+          "description": "drive = Synology Drive, gmail = Gmail."
+        }
+      }
+    },
+    "rueckgaengig": {
+      "name": "Undo run",
+      "description": "Reverts a run using its log.",
+      "fields": {
+        "lauf": {
+          "name": "Run",
+          "description": "Run id."
+        }
+      }
+    },
+    "duplikate_loeschen": {
+      "name": "Delete duplicates",
+      "description": "Deletes the duplicates folder of a Drive run.",
+      "fields": {
+        "lauf": {
+          "name": "Run",
+          "description": "Run id."
+        }
+      }
+    },
+    "abbrechen": {
+      "name": "Cancel",
+      "description": "Stops the running job after the current step.",
+      "fields": {
+        "ziel": {
+          "name": "Target",
+          "description": "drive = Synology Drive, gmail = Gmail."
+        }
+      }
+    },
+    "daten": {
+      "name": "Get data",
+      "description": "Proposal, structure, selection, preview, existing folders and runs.",
+      "fields": {
+        "ziel": {
+          "name": "Target",
+          "description": "drive or gmail; empty = both."
+        }
+      }
+    }
+  }
+}
