@@ -9,6 +9,7 @@
  *   3 Umbenennen oder    einzelne oder mehrere Ordner bzw. Labels gezielt umbenennen oder woandershin schieben –
  *     verschieben        unabhängig von der neuen Struktur
  * Punkt 2 und 3 haben je eine eigene Vorschau (was passiert, Duplikate, Hinweise) – geändert wird erst nach Bestätigung.
+ * Jeder Punkt, der Reiter „Läufe“ und „Wichtig zu wissen“ haben eine zugeklappte Erklärung („So funktioniert's“).
  * Reiter „Läufe“: jeder Lauf mit Ergebnis, Protokoll, „Rückgängig“ und (Drive) „Duplikate endgültig löschen“.
  * Läuft etwas, zeigt ein Balken den Fortschritt; „Abbrechen“ hält nach dem aktuellen Schritt an.
  *
@@ -18,7 +19,7 @@
  */
 (() => {
   const TAG = "pebs-ordnerstruktur-karte";
-  const VERSION = "1.1.0";
+  const VERSION = "1.2.0";
   if (customElements.get(TAG)) return;
 
   const DOMAIN = "pebs_ordnerstruktur";
@@ -186,6 +187,17 @@
     .marke.zusammenfuehren { background: rgba(255,152,0,.15); color: var(--warning-color, #ff9800); }
     .marke.umbenennen, .marke.verschieben, .marke.beides { background: rgba(3,155,229,.12); color: var(--info-color, #039be5); }
     .sammel { display: grid; grid-template-columns: 1fr auto; gap: 6px; align-items: center; }
+    details.hilfe { border: 1px dashed var(--divider-color); border-radius: 10px; padding: 6px 10px; }
+    details.hilfe > summary { cursor: pointer; list-style: none; display: flex; gap: 6px; align-items: center;
+      color: var(--primary-color); font-size: 0.92em; font-weight: 500; }
+    details.hilfe > summary::-webkit-details-marker { display: none; }
+    details.hilfe > summary ha-icon { --mdc-icon-size: 18px; }
+    details.hilfe > summary .pfeil { margin-left: auto; transition: transform .2s; }
+    details.hilfe[open] > summary .pfeil { transform: rotate(180deg); }
+    .hilfe-text { font-size: 0.9em; line-height: 1.45; padding-top: 6px; }
+    .hilfe-text ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 5px; }
+    .hilfe-text p { margin: 6px 0 0; }
+    .hilfe-text b { font-weight: 500; }
   `;
 
   class PebsOrdnerstrukturKarte extends HTMLElement {
@@ -217,6 +229,10 @@
       this.shadowRoot.addEventListener("change", (e) => this._aenderung(e));
       this.shadowRoot.addEventListener("keydown", (e) => this._taste(e));
       this.shadowRoot.addEventListener("input", (e) => this._eingabe(e));
+      this.shadowRoot.addEventListener("toggle", (e) => {
+        const d = e.target;
+        if (d?.tagName === "DETAILS" && d.dataset?.k) { if (d.open) this._offen.add(d.dataset.k); else this._offen.delete(d.dataset.k); }
+      }, true);
     }
 
     static getStubConfig() { return {}; }
@@ -412,6 +428,9 @@
 
     // ------------------------------------------------------------ Ereignisse
     _klick(e) {
+      // Aufklapp-Blöcke: neuen Zustand gleich merken (das toggle-Ereignis kommt erst danach – zu spät, falls die Karte vorher neu zeichnet)
+      const klappe = e.target.closest?.("summary")?.parentElement;
+      if (klappe?.tagName === "DETAILS" && klappe.dataset?.k) { if (klappe.open) this._offen.delete(klappe.dataset.k); else this._offen.add(klappe.dataset.k); }
       const el = e.target.closest("[data-a]");
       if (!el) return;
       const a = el.dataset.a;
@@ -693,6 +712,111 @@
       if (Math.abs(window.scrollY - scroll) > 2) window.scrollTo(0, scroll);
     }
 
+    // Aufklappbarer Block, der beim Neuzeichnen offen bzw. zu bleibt
+    _klappe(key, klasse, summary, inhalt) {
+      return `<details class="${klasse}" data-k="${key}" ${this._offen.has(key) ? "open" : ""}><summary>${summary}</summary>${inhalt}</details>`;
+    }
+
+    _hilfe(key, titel, punkte, nachsatz = "") {
+      return this._klappe(`h:${key}`, "hilfe", `<ha-icon icon="mdi:help-circle-outline"></ha-icon>${titel}<ha-icon class="pfeil" icon="mdi:chevron-down"></ha-icon>`,
+        `<div class="hilfe-text"><ul>${punkte.map((x) => `<li>${x}</li>`).join("")}</ul>${nachsatz ? `<p>${nachsatz}</p>` : ""}</div>`);
+    }
+
+    _hilfeAllgemein(z) {
+      const gmail = z === "gmail";
+      const punkte = [
+        "<b>Ohne dein OK ändert sich nichts.</b> Einlesen, Überlegen und Vorschau lesen nur. Geändert wird erst mit „OK – Struktur anlegen“, „Jetzt auflösen“ oder „Jetzt umbenennen/verschieben“.",
+        "Die Karte hat drei getrennte Punkte: <b>1</b> neue Struktur überlegen und anlegen, <b>2</b> vorhandene " + (gmail ? "Labels" : "Ordner") + " darin auflösen, <b>3</b> einzelne " + (gmail ? "Labels" : "Ordner") + " umbenennen oder verschieben – auch ganz ohne neue Struktur.",
+      ];
+      if (gmail) {
+        punkte.push(
+          "Mails werden zwischen Labels umsortiert, nicht kopiert, und bleiben immer in „Alle Nachrichten“.",
+          "Doppelte Mails (gleiche Message-ID) kommen in den Papierkorb – Gmail leert ihn nach 30 Tagen. Leere alte Labels werden gelöscht.",
+          "<b>Gmail-Filter</b>, die ein altes Label setzen, danach auf das neue Label umstellen – sonst legt Gmail das alte Label bei neuen Mails wieder an.",
+        );
+      } else {
+        punkte.push(
+          "Es wird verschoben, nicht kopiert, und nichts überschrieben: Gleiche Namen mit anderem Inhalt bekommen „ (2)“ angehängt.",
+          "<b>Duplikate</b> (gleicher Inhalt, per Prüfsumme erkannt) kommen in den Ordner „_Duplikate/&lt;Datum Uhrzeit&gt;“. Endgültig gelöscht werden sie erst, wenn du es unter „Läufe“ willst.",
+          "Gelöscht werden nur alte Ordner, die danach leer sind – Systemreste wie .DS_Store oder Thumbs.db zählen nicht.",
+          "<b>„genutzt von …“</b>: Eine andere Integration hat den Ordner in ihren Einstellungen – nach dem Verschieben dort den neuen Pfad eintragen. <b>„Dienstordner?“</b>: Der Name klingt nach einem Ordner, den ein Dienst nutzt (Paperless, Docker, Immich …) – den besser so lassen.",
+        );
+      }
+      punkte.push(
+        "Jeder Lauf steht unter „Läufe“ und lässt sich dort rückgängig machen.",
+        "Nach einem Update der Integration die Seite bzw. die App einmal neu laden. Oben rechts steht die Version der Karte.",
+      );
+      return this._hilfe(`allgemein:${z}`, "Wichtig zu wissen", punkte);
+    }
+
+    _hilfePunkt1(z) {
+      const gmail = z === "gmail";
+      return this._hilfe(`p1:${z}`, "So funktioniert's", [
+        `„Struktur neu überlegen“ liest ${gmail ? "alle Labels und eine Stichprobe der neuesten Mails (Absender, Betreff)" : "alle Ordner und Dateinamen"} und schlägt daraus eine Struktur vor – direkt in Home Assistant, ohne KI-Dienst und ohne Kosten.`,
+        `Hauptbereiche für den Haushalt kommen immer, ${gmail ? "Unterlabels" : "Unterordner"} und weitere Bereiche nur, wenn dein Bestand dafür spricht – Steuern zum Beispiel nach Jahren.`,
+        `Häkchen weg = wird nicht angelegt. Stift = umbenennen. Plus = ${gmail ? "Unterlabel" : "Unterordner"} ergänzen. „Änderungen verwerfen“ holt den ursprünglichen Vorschlag zurück.`,
+        `„OK – Struktur anlegen“ legt nur die ${gmail ? "Labels" : "Ordner"} an, verschoben wird dabei nichts. Was es schon gibt, bleibt, wie es ist. Rückgängig machen löscht die angelegten wieder, solange sie leer sind.`,
+        "Ein neuer Vorschlag ändert an der angelegten Struktur nichts, bis du wieder OK gibst.",
+        "Soll der Vorschlag anders aussehen, sag es Claude im Chat – Claude kann ihn überarbeitet eintragen (Dienst „vorschlag_setzen“).",
+      ]);
+    }
+
+    _hilfePunkt2(z) {
+      const gmail = z === "gmail";
+      if (gmail) {
+        return this._hilfe(`p2:${z}`, "So funktioniert's", [
+          "Hier stehen alle Labels außerhalb der neuen Struktur, jedes mit Empfehlung (sicher, wahrscheinlich oder unklar) und Begründung. Anhaken, was aufgelöst werden soll – Art und Ziel lassen sich ändern.",
+          "<b>Inhalt übernehmen</b>: Die Mails bekommen das Ziel-Label statt des alten.",
+          "<b>Als Unterordner</b>: Das Label wandert mit seinem Namen unter das Ziel.",
+          "<b>Jede Mail einzeln</b>: Jede Mail wird nach Absender und Betreff eingeordnet; Unklares kommt nach „Sonstiges/&lt;Label&gt;“.",
+          "<b>So lassen – nichts ändern</b>: Das Label bleibt, wie und wo es ist.",
+          "<b>Ziel</b>: ein Label der neuen Struktur oder „Anderes oder neues Label …“ – Namen eintippen, vorhandene Labels werden vorgeschlagen. Gibt es das Label noch nicht, wird es angelegt.",
+          "Unterlabels bleiben, solange du sie nicht selbst anhakst. Zugeklappte Labels zeigen, wie viel darin angehakt ist.",
+          "„Alle sicheren Empfehlungen anhaken“ hakt nur oberste Labels mit sicherer Empfehlung an.",
+          "<b>Vorschau berechnen</b> liest die Auswahl frisch ein, sucht doppelte Mails und zeigt, was passiert. Sie gilt eine Stunde und nur für genau diese Auswahl. Erst nach dem Häkchen „Ich habe die Vorschau geprüft“ geht „Jetzt auflösen“.",
+        ]);
+      }
+      return this._hilfe(`p2:${z}`, "So funktioniert's", [
+        "Hier stehen alle Ordner außerhalb der neuen Struktur, jeder mit Empfehlung (sicher, wahrscheinlich oder unklar) und Begründung. Anhaken, was aufgelöst werden soll – Art und Ziel lassen sich ändern.",
+        "<b>Inhalt übernehmen</b>: Der Inhalt kommt direkt ins Ziel. Was eindeutig in einen Unterordner des Ziels gehört, landet dort.",
+        "<b>Als Unterordner</b>: Der Ordner wandert mit seinem Namen ins Ziel, zum Beispiel „AXA“ → „02 Versicherungen/AXA“.",
+        "<b>Jede Datei einzeln</b>: Jede Datei und jeder Unterordner wird für sich eingeordnet; Unklares kommt nach „00 Eingang/&lt;Ordnername&gt;“. Nicht für Programmordner (etwa portable Programme) – die würden zerlegt.",
+        "<b>So lassen – nichts ändern</b>: Der Ordner bleibt, wie und wo er ist, auch wenn du seinen Oberordner auflöst. Hakst du einen Unterordner eines schon gewählten Ordners an, steht er gleich auf „so lassen“.",
+        "<b>Ziel</b>: ein Ordner der neuen Struktur oder „Anderer oder neuer Ordner …“ – Pfad eintippen, zum Beispiel „06 Technik/Programme“. Beim Tippen werden vorhandene Ordner vorgeschlagen; gibt es den Ordner noch nicht, wird er angelegt.",
+        "Unterordner gehen mit, wenn du den Oberordner wählst. Zugeklappte Ordner zeigen, wie viel darin angehakt ist.",
+        "„Alle sicheren Empfehlungen anhaken“ hakt nur oberste Ordner mit sicherer Empfehlung an.",
+        "<b>Vorschau berechnen</b> liest die Auswahl frisch ein, prüft auf Duplikate und zeigt, was passiert. Sie gilt eine Stunde und nur für genau diese Auswahl. Erst nach dem Häkchen „Ich habe die Vorschau geprüft“ geht „Jetzt auflösen“.",
+      ]);
+    }
+
+    _hilfePunkt3(z) {
+      const gmail = z === "gmail";
+      const [wort, worte] = gmail ? ["Label", "Labels"] : ["Ordner", "Ordner"];
+      return this._hilfe(`p3:${z}`, "So funktioniert's", [
+        `Unabhängig von der neuen Struktur: einen oder mehrere ${worte} anhaken und einen neuen Namen und/oder Ort eintragen. Ort leer heißt „bleibt, wo ${gmail ? "es" : "er"} ist“, „/“ heißt „oberste Ebene“. Beim Tippen werden vorhandene ${worte} vorgeschlagen.`,
+        `Unter jedem angehakten ${wort} steht, was passiert: umbenennen, verschieben, beides oder zusammenführen – und ob ${gmail ? "ein Label" : "ein Ordner"} neu angelegt wird.`,
+        `Mit „Für alle übernehmen“ bekommen alle angehakten ${worte} auf einmal denselben Ort.`,
+        gmail
+          ? "Fehlende Oberlabels werden angelegt. Gibt es das Ziel schon, werden beide Labels zusammengelegt; doppelte Mails kommen in den Papierkorb."
+          : "Fehlende Oberordner werden angelegt. Gibt es das Ziel schon, werden beide Ordner zusammengelegt; doppelte Dateien kommen in den Ordner „_Duplikate“, gleiche Namen mit anderem Inhalt bekommen „ (2)“.",
+        gmail
+          ? "Ein Label wird mit seinen Unterlabels umbenannt; die Mails behalten es unter dem neuen Namen. Gmail-Filter mit dem alten Namen danach prüfen."
+          : "Ein Ordner wandert immer mit allem, was darin ist. Verschoben wird, nicht kopiert.",
+        `Punkt 3 hat eine eigene Vorschau und den Knopf „Jetzt umbenennen/verschieben“. Jeder Lauf erscheint unter „Läufe“ und lässt sich rückgängig machen.${gmail ? "" : " Nutzt eine andere Integration einen Ordner, den du verschiebst, steht das in der Vorschau – dort danach den neuen Pfad eintragen."}`,
+      ]);
+    }
+
+    _hilfeLaeufe() {
+      return this._hilfe("laeufe", "So funktioniert's", [
+        "Hier steht jeder Lauf – Struktur überlegt, angelegt, aufgelöst, umbenannt/verschoben, rückgängig gemacht, Duplikate gelöscht – mit Ergebnis und Protokoll. Antippen klappt ihn auf.",
+        "<b>Rückgängig machen</b> dreht einen Lauf anhand seines Protokolls zurück, auch einen abgebrochenen: Verschobenes wandert zurück, aufgelöste Ordner bzw. Labels entstehen neu, aussortierte Duplikate kommen zurück, angelegte leere Ordner verschwinden.",
+        "Gab es danach weitere Läufe, am besten die neueren zuerst zurückdrehen – sonst kann etwas im Weg sein; das steht dann im Protokoll.",
+        "<b>Duplikate endgültig löschen</b> (Drive) löscht den Duplikate-Ordner eines Laufs; er landet im Papierkorb der NAS, falls der eingeschaltet ist. Danach kommen diese Duplikate auch mit „Rückgängig“ nicht mehr zurück.",
+        "Gmail: Doppelte Mails liegen 30 Tage im Gmail-Papierkorb.",
+        "Oben lässt sich die Liste auf Drive oder Gmail beschränken.",
+      ]);
+    }
+
     _abschnitt(key, icon, titel, zusatz, inhalt) {
       const offen = this._offen.has(key);
       return `<div class="abschnitt"><div class="ueberschrift" data-a="auf" data-k="${key}"><ha-icon icon="${icon}"></ha-icon><span class="t">${titel}</span>${zusatz ? `<span class="zusatz">${zusatz}</span>` : ""}<ha-icon class="pfeil" icon="${offen ? ICON_AUF : ICON_ZU}"></ha-icon></div>${offen ? `<div class="inhalt">${inhalt}</div>` : ""}</div>`;
@@ -708,6 +832,7 @@
       const zd = this._d.ziele[z];
       const teile = [];
       teile.push(`<div class="leise">${esc(zd.konto || "")}${zd.wurzel ? ` · Ordner ${esc(zd.wurzel)}` : ""}</div>`);
+      teile.push(this._hilfeAllgemein(z));
       if (zd.job) teile.push(this._jobHtml(z, zd.job));
       if (zd.fehler) teile.push(`<div class="banner fehler"><div class="zeile"><ha-icon icon="mdi:alert-circle-outline"></ha-icon>${esc(zd.fehler)}</div></div>`);
       const v = zd.vorschlag;
@@ -718,18 +843,18 @@
       const [eins, viele] = gmail ? ["Label", "Labels"] : ["Ordner", "Ordner"];
       teile.push(this._abschnitt("s1", "mdi:file-tree-outline", "1 · Neue Struktur",
         offenerVorschlag ? `Vorschlag · ${mz(n, eins, viele)} angehakt` : s ? `angelegt am ${zeit(s.angelegt)}` : "noch nichts überlegt",
-        this._vorschlagHtml(z, zd)));
+        this._hilfePunkt1(z) + this._vorschlagHtml(z, zd)));
       const sel = [...(this._sel[z] || new Map()).values()];
       const aktiv = sel.filter((x) => x.art !== "bleibt").length;
       const bleibt = sel.length - aktiv;
       const vorschau = zd.vorschau ? (zd.vorschau.modus || "aufloesen") : null;
       teile.push(this._abschnitt("s2", "mdi:folder-move-outline", "2 · Vorhandenes auflösen",
         s ? `${mz(aktiv, eins, viele)} ausgewählt${bleibt ? ` · ${zahl(bleibt)} bleibt` : ""}${vorschau === "aufloesen" ? " · Vorschau da" : ""}` : "erst nach dem Anlegen",
-        this._bestandHtml(z, zd)));
+        this._hilfePunkt2(z) + this._bestandHtml(z, zd)));
       const auftraege = this._umbauListe(z).length;
       teile.push(this._abschnitt("s3", "mdi:folder-swap-outline", `3 · ${gmail ? "Labels" : "Ordner"} umbenennen oder verschieben`,
         `${auftraege ? mz(auftraege, "Auftrag", "Aufträge") : "unabhängig von der neuen Struktur"}${vorschau === "umbau" ? " · Vorschau da" : ""}`,
-        this._umbauHtml(z, zd)));
+        this._hilfePunkt3(z) + this._umbauHtml(z, zd)));
       const pfade = [...new Set([...(zd.bestand?.alle || []).map((o) => o.pfad), ...this._strukturPfade(z)])].sort((a, b) => a.localeCompare(b, "de")).slice(0, 3000);
       teile.push(`<datalist id="ordner-${z}">${pfade.map((x) => `<option value="${esc(x)}"></option>`).join("")}</datalist>`);
       return teile.join("");
@@ -788,7 +913,7 @@
       }
       const liste = (s?.ordner || []).slice().sort((a, b) => a.pfad.localeCompare(b.pfad, "de"));
       return `<div class="leise">${mz(liste.length, eins, viele)} angelegt am ${esc(zeit(s?.angelegt))}. Ein neuer Vorschlag ändert nichts, bis du wieder OK gibst.</div>
-        <details class="mehr"><summary><ha-icon icon="mdi:chevron-right"></ha-icon>Struktur ansehen</summary><div>${this._baumHtml(z, liste, false)}</div></details>
+        ${this._klappe(`d:${z}:struktur`, "mehr", '<ha-icon icon="mdi:chevron-right"></ha-icon>Struktur ansehen', `<div>${this._baumHtml(z, liste, false)}</div>`)}
         <div class="knoepfe"><button class="knopf" data-a="ueberlegen" data-z="${z}" ${job ? "disabled" : ""}><ha-icon icon="mdi:lightbulb-on-outline"></ha-icon>Struktur neu überlegen</button></div>`;
     }
 
@@ -872,7 +997,7 @@
       const anzahlSicher = liste.filter((k) => !k.eltern && k.pfad !== "." && k.vorschlag?.sicherheit === "sicher" && !m.has(k.pfad)).length;
       const aktiv = [...m.values()].filter((x) => x.art !== "bleibt").length;
       const vorschau = zd.vorschau && (zd.vorschau.modus || "aufloesen") === "aufloesen" ? this._vorschauHtml(z, zd) : "";
-      return `<div class="leise">${gmail ? `${mz(liste.length, "Label", "Labels")} mit ${mz(b.dateien, "Mail", "Mails")}` : `${mz(liste.length, "Ordner", "Ordner")} außerhalb der neuen Struktur, ${mz(b.dateien, "Datei", "Dateien")} insgesamt`} · eingelesen ${esc(zeit(b.stand))}. Anhaken, was aufgelöst werden soll – Art und Ziel sind schon empfohlen und lassen sich ändern; als Ziel geht auch ein anderer oder neuer ${eins}. ${gmail ? "Unterlabels bleiben, solange du sie nicht selbst anhakst." : "Unterordner gehen mit, wenn du den Oberordner wählst – was davon bleiben soll, hakst du an und wählst „so lassen“."}</div>
+      return `<div class="leise">${gmail ? `${mz(liste.length, "Label", "Labels")} mit ${mz(b.dateien, "Mail", "Mails")}` : `${mz(liste.length, "Ordner", "Ordner")} außerhalb der neuen Struktur, ${mz(b.dateien, "Datei", "Dateien")} insgesamt`} · eingelesen ${esc(zeit(b.stand))}. Anhaken, was aufgelöst werden soll – Art und Ziel sind schon empfohlen und lassen sich ändern.</div>
         <div class="knoepfe"><button class="knopf klein" data-a="einlesen" data-z="${z}" ${job ? "disabled" : ""}><ha-icon icon="mdi:refresh"></ha-icon>Neu einlesen</button>${anzahlSicher ? `<button class="knopf klein" data-a="alle_sicheren" data-z="${z}"><ha-icon icon="mdi:check-all"></ha-icon>Alle sicheren Empfehlungen anhaken (${zahl(anzahlSicher)})</button>` : ""}${m.size ? `<button class="knopf klein" data-a="auswahl_leeren" data-z="${z}"><ha-icon icon="mdi:close-box-multiple-outline"></ha-icon>Auswahl leeren</button>` : ""}</div>
         ${liste.length > 15 ? `<input type="search" data-a="suche" data-z="${z}" placeholder="${eins} suchen …" value="${esc(this._suche[z] || "")}">` : ""}
         ${liste.length ? `<div class="baum">${zeilen.join("")}</div>` : `<div class="leise">Alles ist schon in der neuen Struktur – nichts mehr aufzulösen.</div>`}
@@ -887,7 +1012,7 @@
       const job = !!zd.job;
       const gmail = z === "gmail";
       const [eins, viele] = gmail ? ["Label", "Labels"] : ["Ordner", "Ordner"];
-      const einleitung = `Einzelne oder mehrere ${viele} gezielt umbenennen oder an eine andere Stelle schieben – unabhängig von der neuen Struktur. Anhaken, neuen Namen und/oder Ort eintragen; gibt es das Ziel schon, wird zusammengeführt.`;
+      const einleitung = `Einzelne oder mehrere ${viele} gezielt umbenennen oder an eine andere Stelle schieben – unabhängig von der neuen Struktur.`;
       if (!b?.alle) return `<div class="leise">${einleitung}</div><div class="knoepfe"><button class="knopf" data-a="einlesen" data-z="${z}" ${job ? "disabled" : ""}><ha-icon icon="mdi:refresh"></ha-icon>${viele} einlesen</button></div>`;
       const alle = b.alle;
       const pfade = this._pfadKarte(z);
@@ -970,7 +1095,7 @@
         umbenennen: "umbenennen", verschieben: "verschieben", zusammenfuehren: "zusammenführen" };
       const quellen = (v.quellen || []).map((q) => q.art === "bleibt"
         ? `<div class="zeile"><ha-icon icon="mdi:lock-outline" class="grau"></ha-icon>${esc(q.quelle)} <span class="marke">bleibt, wie ${gmail ? "es" : "er"} ist</span></div>`
-        : `<details class="mehr"><summary><ha-icon icon="mdi:chevron-right"></ha-icon>${esc(q.quelle === "." ? "Dateien im Hauptordner" : q.quelle)} → ${esc(q.ziel || "einzeln")} <span class="marke">${artNamen[q.art] || q.art}</span>${q.dateien ? `<span class="marke">${mz(q.dateien, gmail ? "Mail" : "Datei", gmail ? "Mails" : "Dateien")}</span>` : ""}${q.duplikate ? `<span class="marke warn">${mz(q.duplikate, "Duplikat", "Duplikate")}</span>` : ""}</summary>
+        : `<details class="mehr" data-k="d:${z}:q:${esc(q.quelle)}" ${this._offen.has(`d:${z}:q:${q.quelle}`) ? "open" : ""}><summary><ha-icon icon="mdi:chevron-right"></ha-icon>${esc(q.quelle === "." ? "Dateien im Hauptordner" : q.quelle)} → ${esc(q.ziel || "einzeln")} <span class="marke">${artNamen[q.art] || q.art}</span>${q.dateien ? `<span class="marke">${mz(q.dateien, gmail ? "Mail" : "Datei", gmail ? "Mails" : "Dateien")}</span>` : ""}${q.duplikate ? `<span class="marke warn">${mz(q.duplikate, "Duplikat", "Duplikate")}</span>` : ""}</summary>
         <div><ul class="liste">${(q.ziele || []).map((t) => `<li><ha-icon icon="mdi:arrow-right" class="grau"></ha-icon><span style="flex:1">${esc(t.pfad)}</span><span class="marke">${zahl(t.dateien)}</span></li>`).join("") || `<li class="grau">${umbau && !gmail ? "wandert als Ganzes" : umbau ? "wird umbenannt" : "nichts zu verschieben"}</li>`}</ul></div></details>`).join("");
       const dups = (v.duplikate || []).map((d) => gmail
         ? `<li><ha-icon icon="mdi:email-remove-outline" class="grau"></ha-icon><span>${esc(d.betreff || "(ohne Betreff)")} <span class="leise">– ${esc(d.von || "")}${d.datum ? `, ${esc(zeit(d.datum))}` : ""}</span></span></li>`
@@ -986,8 +1111,8 @@
         <div class="chips">${chips.map(([i, t]) => `<span class="chip"><ha-icon icon="${i}"></ha-icon>${t}</span>`).join("")}</div>
         ${hinweise ? `<ul class="liste">${hinweise}</ul>` : ""}
         <div>${quellen}</div>
-        ${dups ? `<details class="mehr"><summary><ha-icon icon="mdi:chevron-right"></ha-icon>${gmail ? "Doppelte Mails (in den Papierkorb)" : `Duplikate (nach „${esc(v.quarantaene)}“)`} – ${zahl(n.duplikate)}</summary><div><ul class="liste">${dups}</ul>${n.duplikate > (v.duplikate || []).length ? `<div class="leise">… und ${zahl(n.duplikate - v.duplikate.length)} weitere (stehen nach dem Lauf im Protokoll).</div>` : ""}</div></details>` : ""}
-        ${umb ? `<details class="mehr"><summary><ha-icon icon="mdi:chevron-right"></ha-icon>Umbenannt (gleicher Name, anderer Inhalt) – ${zahl(n.umbenannt)}</summary><div><ul class="liste">${umb}</ul></div></details>` : ""}
+        ${dups ? `<details class="mehr" data-k="d:${z}:dups" ${this._offen.has(`d:${z}:dups`) ? "open" : ""}><summary><ha-icon icon="mdi:chevron-right"></ha-icon>${gmail ? "Doppelte Mails (in den Papierkorb)" : `Duplikate (nach „${esc(v.quarantaene)}“)`} – ${zahl(n.duplikate)}</summary><div><ul class="liste">${dups}</ul>${n.duplikate > (v.duplikate || []).length ? `<div class="leise">… und ${zahl(n.duplikate - v.duplikate.length)} weitere (stehen nach dem Lauf im Protokoll).</div>` : ""}</div></details>` : ""}
+        ${umb ? `<details class="mehr" data-k="d:${z}:umb" ${this._offen.has(`d:${z}:umb`) ? "open" : ""}><summary><ha-icon icon="mdi:chevron-right"></ha-icon>Umbenannt (gleicher Name, anderer Inhalt) – ${zahl(n.umbenannt)}</summary><div><ul class="liste">${umb}</ul></div></details>` : ""}
         <label class="haken"><input type="checkbox" data-a="bestaetigt" data-z="${z}" ${ok ? "checked" : ""}><span>${bestaetigung}</span></label>
         <div class="knoepfe"><button class="knopf haupt" data-a="${umbau ? "umbauen" : "aufloesen"}" data-z="${z}" ${ok && !job ? "" : "disabled"}><ha-icon icon="${umbau ? "mdi:folder-swap-outline" : "mdi:folder-move-outline"}"></ha-icon>${umbau ? "Jetzt umbenennen/verschieben" : "Jetzt auflösen"}</button></div></div>`;
     }
@@ -998,8 +1123,8 @@
       const filter = ziele.length > 1 && !this._config?.ziel
         ? `<div class="filter">${[["alle", "Alle"], ...ziele.map((z) => [z, ZIEL_NAMEN[z]])].map(([k, t]) => `<button class="knopf klein${this._laufFilter === k ? " haupt" : ""}" data-a="lauffilter" data-f="${k}">${t}</button>`).join("")}</div>` : "";
       const liste = laeufe.filter((l) => this._laufFilter === "alle" || l.ziel === this._laufFilter);
-      if (!liste.length) return `${filter}<div class="leise">Noch keine Läufe.</div>`;
-      return `${filter}<div>${liste.map((l) => this._laufHtml(l)).join("")}</div>`;
+      if (!liste.length) return `${this._hilfeLaeufe()}${filter}<div class="leise">Noch keine Läufe.</div>`;
+      return `${this._hilfeLaeufe()}${filter}<div>${liste.map((l) => this._laufHtml(l)).join("")}</div>`;
     }
 
     _laufHtml(l) {
