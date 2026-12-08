@@ -19,7 +19,7 @@
  */
 (() => {
   const TAG = "pebs-ordnerstruktur-karte";
-  const VERSION = "1.5.0";
+  const VERSION = "1.5.1";
   const HERKUNFT = "peBs Ordnerstruktur";
   if (customElements.get(TAG)) return;
 
@@ -811,11 +811,14 @@
   // Familienaufgaben fehlt der Knopf). „Claude fragen“ schickt eine Frage samt Text des Eintrags an den peBs Assistenten
   // (Dienst frage); dieselbe Claude-Aufgabe, die dort die Dokumente auswertet, beantwortet sie. Frage, Stand und Antwort
   // stehen danach unter dem Eintrag (Websocket pebs_assistent/fragen) – die Antwort wieder mit Kopieren, Teilen, Als
-  // Aufgabe. Angelegte Aufgaben merkt sich der Baustein auf diesem Gerät („Als Aufgabe angelegt: …“ mit Link).
-  // Karte: PebsWeitergeben.knoepfe(this, { id, titel, text, quelle, tags, aufgabe, notiz, kopieren, betreff, fragen }[,
-  // { klasse, kompakt }]) gibt die Leiste als HTML zurück – id = fester Schlüssel des Eintrags (sonst der Titel), quelle =
-  // Name der Integration, aufgabe = Titel der Aufgabe (sonst titel), notiz = Notiz der Aufgabe (sonst Titel, Text und
-  // Herkunft), kopieren = nur dieser Text beim Kopieren, fragen: false = ohne „Claude fragen“ (z. B. wo die Karte eigene
+  // Aufgabe. Angelegte Aufgaben merkt sich peBs Familienaufgaben (ab 1.13.0, Feld „verweis“ = Schlüssel des Eintrags,
+  // Dienst verweise): Unter dem Eintrag steht dann auf jedem Gerät „Als Aufgabe angelegt: …“ mit Link, erledigte mit
+  // „erledigt“, gelöschte nicht mehr (bei älteren Fassungen nur auf dem Gerät, das sie angelegt hat).
+  // Karte: PebsWeitergeben.knoepfe(this, { id, titel, text, quelle, tags, aufgabe, notiz, kopieren, betreff, frist,
+  // geplant, fragen, dom }[, { klasse, kompakt }]) gibt die Leiste als HTML zurück – id = fester Schlüssel des Eintrags
+  // (sonst der Titel), quelle = Name der Integration, aufgabe = Titel der Aufgabe (sonst titel), notiz = Notiz der Aufgabe
+  // (sonst Titel, Text und Herkunft), kopieren = nur dieser Text beim Kopieren, frist bzw. geplant = Frist bzw. Termin der
+  // Aufgabe (JJJJ-MM-TT; vergangene Daten bleiben leer), fragen: false = ohne „Claude fragen“ (z. B. wo die Karte eigene
   // Rückfragen hat), dom: true bzw. ein CSS-Selektor = den Text erst beim Tippen aus dem umgebenden Bereich lesen (was
   // dort zu sehen ist, ohne Knöpfe und Eingabefelder) – für Abschnitte, deren Text sich schwer zusammensetzen lässt.
   // Klicks und Eingaben fängt der Baustein selbst an this.shadowRoot ab, in der Erfassungsphase – so klappt ein
@@ -826,6 +829,9 @@
       const k = PebsWeitergeben.schluessel(e);
       PebsWeitergeben.ablegen(karte, k, e);
       PebsWeitergeben.binden(karte);
+      if (!PebsWeitergeben.karten) PebsWeitergeben.karten = new Set();
+      PebsWeitergeben.karten.add(karte);
+      PebsWeitergeben.verweiseLaden(karte);
       const esc = PebsWeitergeben.esc;
       const knopf = (art, icon, text, hinweis) => `<button type="button" class="pebs-wg-knopf" data-pebs-wg="${art}" data-pebs-wg-k="${k}" title="${esc(hinweis)}"><ha-icon icon="${icon}"></ha-icon><span>${text}</span></button>`;
       const fragen = PebsWeitergeben.fragenDa(karte, e);
@@ -1138,7 +1144,11 @@
         notiz: PebsWeitergeben.kuerzen(e.notiz || PebsWeitergeben.teilText(e), 5000),
         tags: Array.isArray(e.tags) ? e.tags : e.tags ? [e.tags] : [],
         quelle: e.quelle || "",
+        verweis: k,
       };
+      const tag = (x) => (/^\d{4}-\d{2}-\d{2}$/.test(String(x || "")) ? String(x) : "");
+      if (tag(e.frist)) vorlage.frist = tag(e.frist);
+      if (tag(e.geplant)) vorlage.geplant = tag(e.geplant);
       const K = typeof customElements !== "undefined" ? customElements.get(PebsWeitergeben.FA_KARTE) : null;
       let r = null;
       el.disabled = true;
@@ -1148,7 +1158,10 @@
         } else if (hass && hass.services && hass.services.familienaufgaben && hass.services.familienaufgaben.speichern) {
           // eslint-disable-next-line no-alert
           if (!confirm(`Aufgabe „${vorlage.titel}“ in peBs Familienaufgaben anlegen?`)) return;
-          const w = await hass.callWS({ type: "call_service", domain: "familienaufgaben", service: "speichern", service_data: { aufgabe: { titel: vorlage.titel, notiz: vorlage.notiz, tags: vorlage.tags } }, return_response: true });
+          const aufgabe = { titel: vorlage.titel, notiz: vorlage.notiz, tags: vorlage.tags, verweis: k };
+          if (vorlage.frist && vorlage.frist >= PebsWeitergeben.heute()) aufgabe.frist = vorlage.frist;
+          if (vorlage.geplant && vorlage.geplant >= PebsWeitergeben.heute()) aufgabe.geplant = vorlage.geplant;
+          const w = await hass.callWS({ type: "call_service", domain: "familienaufgaben", service: "speichern", service_data: { aufgabe }, return_response: true });
           const a = (w && w.response) || {};
           if (!a.ok || !a.aufgabe) throw new Error(a.fehler || "Speichern ging nicht.");
           r = { id: a.aufgabe.id, titel: a.aufgabe.titel };
@@ -1162,14 +1175,90 @@
         el.disabled = false;
       }
       if (r && r.id) {
-        PebsWeitergeben.merken(k, { id: r.id, titel: r.titel || vorlage.titel, link: r.link || PebsWeitergeben.faLink(hass, r.id) });
+        const mitVerweis = !!(hass && hass.services && hass.services.familienaufgaben && hass.services.familienaufgaben.verweise);
+        PebsWeitergeben.merken(k, { id: r.id, titel: r.titel || vorlage.titel, link: r.link || PebsWeitergeben.faLink(hass, r.id), verweis: mitVerweis });
         PebsWeitergeben.aktualisieren(karte, k);
+        PebsWeitergeben.verweiseLaden(karte, true);
       }
     }
 
-    // Angelegte Aufgaben je Eintrag – nur auf diesem Gerät (Browser bzw. App)
+    static heute() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    }
+
+    // Angelegte Aufgaben aus peBs Familienaufgaben (ab 1.13.0): Verweis → { id, titel, status, link } – für alle Karten
+    // der Seite zusammen, höchstens einmal je Minute (sofort = nach dem Anlegen); ohne den Dienst bleibt es beim Gerät
+    static async verweiseLaden(karte, sofort = false) {
+      const hass = karte && karte._hass;
+      if (!hass || !hass.services || !hass.services.familienaufgaben || !hass.services.familienaufgaben.verweise) return;
+      if (typeof hass.callWS !== "function") return;
+      const s = PebsWeitergeben.server || (PebsWeitergeben.server = { zeit: 0, laeuft: null, liste: null });
+      if (s.laeuft) {
+        if (!sofort) return;
+        await s.laeuft;
+      }
+      if (!sofort && Date.now() - s.zeit < 60000) return;
+      const start = Date.now();
+      s.zeit = start;
+      s.laeuft = (async () => {
+        try {
+          const w = await hass.callWS({ type: "call_service", domain: "familienaufgaben", service: "verweise", service_data: {}, return_response: true });
+          const v = w && w.response && w.response.verweise;
+          if (v && typeof v === "object") {
+            s.liste = v;
+            s.stand = start;
+          }
+        } catch (x) {
+          /* ohne Liste: nur, was dieses Gerät sich gemerkt hat */
+        }
+      })();
+      await s.laeuft;
+      s.laeuft = null;
+      for (const kk of [...(PebsWeitergeben.karten || [])]) {
+        if (!kk.isConnected) PebsWeitergeben.karten.delete(kk);
+        else if (kk.shadowRoot && typeof kk.shadowRoot.querySelectorAll === "function") {
+          kk.shadowRoot.querySelectorAll("[data-pebs-wg-unten]").forEach((u) => PebsWeitergeben.angelegtZeigen(kk, u.dataset.pebsWgUnten));
+        }
+      }
+    }
+
+    // Aufgabe zu einem Eintrag: aus peBs Familienaufgaben (jedes Gerät), sonst was sich dieses Gerät gemerkt hat
+    static angelegt(k) {
+      const liste = PebsWeitergeben.server && PebsWeitergeben.server.liste;
+      const a = liste && liste[k];
+      if (a && a.id) return { id: a.id, titel: a.titel, link: a.link, erledigt: a.status === "erledigt" };
+      const g = PebsWeitergeben.gemerkt()[k] || null;
+      // mit Verweis angelegt, laut der Liste (geholt nach dem Anlegen) aber nicht mehr da: inzwischen gelöscht
+      if (g && (g.verweis || g.server) && liste && (PebsWeitergeben.server.stand || 0) > (g.zeit || 0)) return null;
+      return g;
+    }
+
+    static angelegtHtml(k) {
+      const a = PebsWeitergeben.angelegt(k);
+      if (!a || !a.link) return "";
+      const esc = PebsWeitergeben.esc;
+      return `<span class="pebs-wg-angelegt"><ha-icon icon="mdi:clipboard-check-outline"></ha-icon><span>Als Aufgabe angelegt: <a href="${esc(a.link)}" data-pebs-wg="oeffnen" title="In peBs Familienaufgaben öffnen">${esc(a.titel || "öffnen")}</a>${a.erledigt ? " · erledigt" : ""}</span></span>`;
+    }
+
+    // Nur den Hinweis „Als Aufgabe angelegt“ unter einer Leiste erneuern (das Frage-Feld bleibt, wie es ist)
+    static angelegtZeigen(karte, k) {
+      const w = karte.shadowRoot;
+      if (!w || typeof w.querySelectorAll !== "function") return;
+      const neu = PebsWeitergeben.angelegtHtml(k);
+      w.querySelectorAll(`[data-pebs-wg-unten="${k}"]`).forEach((u) => {
+        const alt = u.querySelector(".pebs-wg-angelegt");
+        if ((alt ? alt.outerHTML : "") === neu) return;
+        if (alt) alt.remove();
+        if (neu) u.insertAdjacentHTML("afterbegin", neu);
+      });
+    }
+
+    // Angelegte Aufgaben je Eintrag auf diesem Gerät (Browser bzw. App) – peBs Familienaufgaben gleicht den Speicher ab,
+    // daher nach 20 Sekunden neu lesen
     static gemerkt() {
-      if (!PebsWeitergeben.liste) {
+      if (!PebsWeitergeben.liste || Date.now() - (PebsWeitergeben.listeZeit || 0) > 20000) {
+        PebsWeitergeben.listeZeit = Date.now();
         let d = {};
         try {
           d = JSON.parse(window.localStorage.getItem(PebsWeitergeben.SPEICHER) || "{}") || {};
@@ -1197,9 +1286,7 @@
     // Unter den Knöpfen: angelegte Aufgabe, Hinweis nach dem Senden, Frage-Feld, Fragen mit Antworten
     static untenHtml(karte, k, e) {
       const esc = PebsWeitergeben.esc;
-      let html = "";
-      const a = PebsWeitergeben.gemerkt()[k];
-      if (a && a.link) html += `<span class="pebs-wg-angelegt"><ha-icon icon="mdi:clipboard-check-outline"></ha-icon><span>Als Aufgabe angelegt: <a href="${esc(a.link)}" data-pebs-wg="oeffnen" title="In peBs Familienaufgaben öffnen">${esc(a.titel || "öffnen")}</a></span></span>`;
+      let html = PebsWeitergeben.angelegtHtml(k);
       if (!e || e.fragen === false) return html;
       const h = PebsWeitergeben.hinweise.get(k);
       if (h && Date.now() - h.zeit < 120000) html += `<div class="pebs-wg-klein">${esc(h.text)}</div>`;
@@ -2019,7 +2106,7 @@
         "Jeder Lauf steht unter „Läufe“ und lässt sich dort rückgängig machen.",
         "<b>Markieren und kopieren:</b> Texte und Zahlen lange antippen (Handy, Tablet) oder mit der Maus ziehen bzw. doppelt klicken – dann wie gewohnt kopieren. Solange etwas markiert ist, aktualisiert sich die Karte nicht, damit die Markierung bleibt; danach holt sie es nach.",
         "<b>✕ zum Leeren:</b> Steht in einem Such- oder Eingabefeld etwas, zeigt es rechts ein ✕ – in Suchfeldern immer, in den anderen Feldern, während du darin schreibst (am Rechner auch beim Darüberfahren). Ein Tipp darauf leert das Feld; ein Suchfeld leert sich, ohne dass die Tastatur aufgeht. Strg+Z holt den Text gleich danach zurück. Datum und Uhrzeit haben kein ✕.",
-        `<b>Weitergeben und fragen:</b> Unter dem Vorschlag bzw. der angelegten Struktur, den Empfehlungen für Vorhandenes, jeder Vorschau und jedem aufgeklappten Lauf stehen <b>Kopieren</b>, <b>Teilen</b>, <b>Als Aufgabe</b> und <b>Claude fragen</b>. Teilen schickt den Text an eine App (in der Android-App von Home Assistant „Teilen mit …“, dort „Nur einmal“ wählen), Als Aufgabe öffnet das Formular von peBs Familienaufgaben vorausgefüllt (Tag #Ordnung), Claude fragen schickt die Frage samt Text an den peBs Assistenten – die Antwort steht darunter. Claude antwortet dort nur; geändert wird weiter nichts ohne dein OK. Dabei gehen ${gmail ? "Labelnamen" : "Ordnernamen"} an Claude – nur, wenn du fragst.`,
+        `<b>Weitergeben und fragen:</b> Unter dem Vorschlag bzw. der angelegten Struktur, den Empfehlungen für Vorhandenes, jeder Vorschau und jedem aufgeklappten Lauf stehen <b>Kopieren</b>, <b>Teilen</b>, <b>Als Aufgabe</b> und <b>Claude fragen</b>. Teilen schickt den Text an eine App (in der Android-App von Home Assistant „Teilen mit …“, dort „Nur einmal“ wählen), Als Aufgabe öffnet das Formular von peBs Familienaufgaben vorausgefüllt (Tag #Ordnung, danach steht dort „Als Aufgabe angelegt: …“ mit Link – auf jedem Gerät, erledigte mit „erledigt“ dahinter), Claude fragen schickt die Frage samt Text an den peBs Assistenten – die Antwort steht darunter. Claude antwortet dort nur; geändert wird weiter nichts ohne dein OK. Dabei gehen ${gmail ? "Labelnamen" : "Ordnernamen"} an Claude – nur, wenn du fragst.`,
         "Nach einem Update der Integration die Seite bzw. die App einmal neu laden. Oben rechts steht die Version der Karte.",
       );
       return this._hilfe(`allgemein:${z}`, "Wichtig zu wissen", punkte);
