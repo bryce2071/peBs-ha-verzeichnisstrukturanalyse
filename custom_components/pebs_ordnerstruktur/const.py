@@ -4,7 +4,7 @@ from __future__ import annotations
 
 DOMAIN = "pebs_ordnerstruktur"
 NAME = "peBs Ordnerstruktur"
-VERSION = "1.5.1"
+VERSION = "1.6.0"
 REPO = "https://github.com/bryce2071/pebs-ha-verzeichnisstrukturanalyse"
 
 # Karte (wird von der Integration ausgeliefert und auf allen Dashboards geladen)
