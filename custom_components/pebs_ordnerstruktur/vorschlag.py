@@ -12,7 +12,8 @@ Für jeden vorhandenen Ordner entsteht eine Empfehlung, wohin er beim Auflösen 
 
 zusammen     der Inhalt kommt direkt ins Ziel (der Name sagt nichts, was das Ziel nicht schon sagt)
 unterordner  der Ordner wandert mit seinem Namen ins Ziel („AXA“ → „02 Versicherungen/AXA“)
-je_datei     jede Datei und jeder Unterordner wird einzeln eingeordnet; Unklares kommt nach „00 Eingang/<Name>“
+je_datei     jede Datei und jeder Unterordner wird einzeln eingeordnet; Unklares kommt nach
+             „00 Eingang/_Unsortiert/<Name>“ (Drive) bzw. „Sonstiges/<Label>“ (Gmail)
 bleibt       „so lassen“ – nur von Hand gewählt, nie empfohlen
 
 Für „Umbenennen oder verschieben“ gibt es außerdem die Liste aller Ordner bzw. Labels (``drive_alle``, ``gmail_alle``).
@@ -34,6 +35,7 @@ from .ordnung import (
     KAT,
     QUARANTAENE,
     SYSTEM_PRAEFIXE,
+    UNSORTIERT,
     Einordnung,
     beste,
     bewerten,
@@ -87,6 +89,14 @@ def ziel_fuer(idx: dict[tuple[str, str | None], str], kat: str | None, unter: st
 
 def auffang_pfad(struktur: list[dict[str, Any]]) -> str | None:
     return struktur_index(struktur).get((AUFFANG, None))
+
+
+def unklares_pfad(struktur: list[dict[str, Any]], ziel: str) -> str | None:
+    """Wohin Unklares beim Einordnen je Datei kommt: Drive „00 Eingang/_Unsortiert“, Gmail „Sonstiges“."""
+    auffang = auffang_pfad(struktur)
+    if not auffang:
+        return None
+    return f"{auffang}/{UNSORTIERT}" if ziel == DRIVE else auffang
 
 
 def oberste(struktur: list[dict[str, Any]]) -> set[str]:

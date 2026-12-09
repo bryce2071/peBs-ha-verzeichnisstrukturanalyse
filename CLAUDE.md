@@ -21,6 +21,7 @@
 ## Aufbau
 
 - Reine Logik ohne Home Assistant (testbar mit `python -m pytest tests`): `ordnung.py` (Kategorien mit Stichwörtern und Domains, Einordnen von Namen, Dateien und Mails, Namensvergleich), `baum.py` (Ordnerbaum), `vorschlag.py` (Vorschlag und Empfehlungen für vorhandene Ordner/Labels), `plan.py` (Drive-Plan auf nachgebildetem Dateisystem: Auflösen mit „so lassen“ und eigenen Zielen, Umbenennen/Verschieben, Duplikate, Namenskonflikte, Umkehren), `plan_mail.py` (Gmail-Plan: Auflösen, Umbenennen/Verschieben per RENAME, Duplikate über Message-ID, Umkehren), `mutf7.py` (IMAP-Namen).
+- Unklares in Drive kommt nach `00 Eingang/_Unsortiert/<Ordner>` (`ordnung.UNSORTIERT`, `vorschlag.unklares_pfad`): „00 Eingang“ ist der Import-Ordner von peBs Assistent, und der lässt Ordner mit „_“ vorne liegen. Ändert sich eins davon, im anderen Repo mitziehen.
 - Anbindung: `webdav.py` (PROPFIND, MKCOL, MOVE ohne Überschreiben, Löschen nur leerer Ordner, Prüfsummen), `gmail.py` (imaplib im Executor; Labels, MOVE, Papierkorb).
 - Home-Assistant-Teil: `koordinator.py` (Abläufe im Hintergrund, Läufe mit Protokoll in eigenen Stores, Rückgängig), `__init__.py` (Dienste, Websocket `pebs_ordnerstruktur/daten`, `/abonnieren`, `/lauf`), `config_flow.py`, `button.py`, `sensor.py`, `diagnostics.py`, Karte in `frontend/`.
 - Tests: `tests/ha_attrappe.py` (Home-Assistant-Schnittstellen), `tests/nas.py` (WebDAV im Speicher), `tests/postfach.py` (Gmail im Speicher); `tests/test_ablauf.py` und `tests/test_umbau.py` spielen ganze Läufe samt Rückgängig durch.

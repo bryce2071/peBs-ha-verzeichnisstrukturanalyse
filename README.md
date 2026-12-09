@@ -19,7 +19,9 @@ Für Drive und Gmail gibt es je einen Knopf **„Struktur neu überlegen“**. D
      Was eindeutig in einen Unterordner des Ziels gehört, landet dort.
    - **Als Unterordner**: Der Ordner wandert mit seinem Namen mit, zum Beispiel `AXA` → `02 Versicherungen/AXA`.
    - **Einzeln einsortieren**: Jede Datei bzw. Mail und jeder Unterordner wird für sich eingeordnet. Was sich nicht
-     zuordnen lässt, kommt geordnet nach `00 Eingang/<Ordnername>` (Gmail: `Sonstiges/<Label>`).
+     zuordnen lässt, kommt geordnet nach `00 Eingang/_Unsortiert/<Ordnername>` (Gmail: `Sonstiges/<Label>`). Der
+     Unterordner mit `_` vorne hat einen Grund: `00 Eingang` ist der Import-Ordner von peBs Assistent, und der lässt
+     Ordner mit `_` vorne liegen – direkt im Eingang würde er alles Unklare als neue Dokumente importieren.
    - **So lassen – nichts ändern**: Der Ordner bleibt, wie und wo er ist – auch wenn sein Oberordner aufgelöst wird.
      Ein Unterordner, den du unter einem gewählten Oberordner anhakst, steht deshalb gleich auf „so lassen“.
 

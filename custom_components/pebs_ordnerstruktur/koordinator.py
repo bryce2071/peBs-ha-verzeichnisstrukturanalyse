@@ -77,7 +77,6 @@ from .ordnung import (
     unter_bewerten,
 )
 from .vorschlag import (
-    auffang_pfad,
     dateien_einordnen,
     drive_alle,
     drive_bestand,
@@ -85,6 +84,7 @@ from .vorschlag import (
     gmail_alle,
     gmail_bestand,
     gmail_vorschlag,
+    unklares_pfad,
 )
 from .webdav import FehltWebDav, GibtEsSchon, WebDav, WebDavFehler, ZugangFehler
 
@@ -357,7 +357,7 @@ class Ordnerstruktur:
                 "umbau": zd.get("umbau") or [],
                 "vorschau": zd["vorschau"] if self._vorschau_gueltig(ziel) else None,
                 "fehler": zd["fehler"], "job": self.job.get(ziel), "bestand": self.bestand.get(ziel),
-                "auffang": auffang_pfad(ref) if ref else None,
+                "auffang": unklares_pfad(ref, ziel) if ref else None,
             }
         return {"version": VERSION, "ziele": ziele, "laeufe": self.d["laeufe"][:LAEUFE_MAX], "jetzt": _iso()}
 

@@ -645,6 +645,9 @@ NEWSLETTER_BETREFF = re.compile(
 # Ordner, die nie zum Auflösen angeboten werden (Systemordner von DSM und Synology Drive)
 SYSTEM_PRAEFIXE = ("#", "@", ".")
 QUARANTAENE = "_Duplikate"
+# Unklares landet im Eingang in diesem Unterordner: „00 Eingang“ ist der Import-Ordner von peBs Assistent, und der lässt
+# Ordner mit „_“ vorne liegen – sonst würde er jeden Ordner mit Unklarem als ein Dokument importieren.
+UNSORTIERT = "_Unsortiert"
 MUELL_DATEIEN = {".ds_store", "thumbs.db", "desktop.ini", "ehthumbs.db", ".localized"}
 # Namen, die wahrscheinlich ein Dienst nutzt (nur Warnung, die Auswahl bleibt möglich)
 DIENST_NAMEN = re.compile(r"paperless|consume|immich|docker|portainer|hyper.?backup|^_?backups?$|surveillance|"

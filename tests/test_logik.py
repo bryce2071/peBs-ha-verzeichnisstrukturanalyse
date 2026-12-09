@@ -150,8 +150,11 @@ def test_plan_drive() -> None:
     assert ("verschieben", "Haus/Angebot Wärmepumpe.pdf",
             "05 Haus & Wohnen/Heizung, PV & Energie/Angebot Wärmepumpe.pdf") in s
     assert ("verschieben", "Kinder/Schule/Zeugnis 2024.pdf", "08 Familie/Schule & Kita/Zeugnis 2024.pdf") in s
-    assert ("verschieben", "Scans/Scan_2024_01_15.pdf", "00 Eingang/Scans/Scan_2024_01_15.pdf") in s
-    assert ("verschieben", "Unbenannt.pdf", "00 Eingang/Unbenannt.pdf") in s
+    # Unklares nach „00 Eingang/_Unsortiert“ – direkt im Eingang würde peBs Assistent es als neue Dokumente importieren
+    assert ("verschieben", "Scans/Scan_2024_01_15.pdf", "00 Eingang/_Unsortiert/Scans/Scan_2024_01_15.pdf") in s
+    assert ("verschieben", "Unbenannt.pdf", "00 Eingang/_Unsortiert/Unbenannt.pdf") in s
+    assert not [x for x in s if x[0] == "verschieben" and x[2] and x[2].startswith("00 Eingang/")
+                and not x[2].startswith("00 Eingang/_Unsortiert/")]
     assert ("duplikat", "Scans/Kontoauszug_2023-01 (1).pdf",
             "_Duplikate/2026-12-07 1305/Scans/Kontoauszug_2023-01 (1).pdf") in s
     assert p["duplikate"][0]["behalten"] == "01 Finanzen/Konten & Karten/Kontoauszug_2023-01.pdf"
@@ -248,3 +251,14 @@ def test_gmail_plan_und_umkehren() -> None:
     assert zurueck[0] == {"op": "label", "label": "Kram"}
     assert {"op": "zurueck_aus_papierkorb", "nach": "Kram", "msgids": [4]} in zurueck
     assert zurueck[-1] == {"op": "label_loeschen", "label": "Sonstiges/Kram"}
+
+
+def test_unklares_pfad() -> None:
+    from pebs_ordnerstruktur.vorschlag import unklares_pfad
+
+    struktur = [{"pfad": "00 Eingang", "kat": "eingang", "wahl": True},
+                {"pfad": "01 Finanzen", "kat": "finanzen", "wahl": True}]
+    assert unklares_pfad(struktur, "drive") == "00 Eingang/_Unsortiert"
+    assert unklares_pfad([{"pfad": "Sonstiges", "kat": "eingang", "wahl": True}], "gmail") == "Sonstiges"
+    assert unklares_pfad([], "drive") is None
+

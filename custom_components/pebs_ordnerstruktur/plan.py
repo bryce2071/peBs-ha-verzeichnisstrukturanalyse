@@ -29,7 +29,7 @@ from collections.abc import Iterator
 from typing import Any
 
 from .baum import Datei, Knoten, blatt, eltern_pfad, liegt_in, tiefe, verbinden
-from .ordnung import AUFFANG, DRIVE, QUARANTAENE, Einordnung, ohne_endung
+from .ordnung import AUFFANG, DRIVE, QUARANTAENE, UNSORTIERT, Einordnung, ohne_endung
 from .vorschlag import Inhalt, entscheiden, ist_system, oberste, struktur_index, ziel_fuer
 
 KOPIE = re.compile(r"(?i)(?:\bkopie\b|\bcopy\b|\bduplikat|\(\d+\)\s*$|\s\d\s*$)")
@@ -227,7 +227,8 @@ class Planer:
         self.wurzel = wurzel
         self.idx = struktur_index(struktur)
         self.top = oberste(struktur)
-        self.auffang = self.idx.get((AUFFANG, None)) or "00 Eingang"
+        # Unklares nach „00 Eingang/_Unsortiert“ (nicht direkt in den Eingang – den beobachtet peBs Assistent)
+        self.auffang = verbinden(self.idx.get((AUFFANG, None)) or "00 Eingang", UNSORTIERT)
         self.ein = einordnungen
         self.dup = duplikate
         self.fs = VirtFS.aus_baum(wurzel)

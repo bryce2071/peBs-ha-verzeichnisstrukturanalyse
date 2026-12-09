@@ -19,7 +19,7 @@
  */
 (() => {
   const TAG = "pebs-ordnerstruktur-karte";
-  const VERSION = "1.6.0";
+  const VERSION = "1.7.0";
   const HERKUNFT = "peBs Ordnerstruktur";
   if (customElements.get(TAG)) return;
 
@@ -2435,7 +2435,8 @@
         "Hier stehen alle Ordner außerhalb der neuen Struktur, jeder mit Empfehlung (sicher, wahrscheinlich oder unklar) und Begründung. Anhaken, was aufgelöst werden soll – Art und Ziel lassen sich ändern.",
         "<b>Inhalt übernehmen</b>: Der Inhalt kommt direkt ins Ziel. Was eindeutig in einen Unterordner des Ziels gehört, landet dort.",
         "<b>Als Unterordner</b>: Der Ordner wandert mit seinem Namen ins Ziel, zum Beispiel „AXA“ → „02 Versicherungen/AXA“.",
-        "<b>Jede Datei einzeln</b>: Jede Datei und jeder Unterordner wird für sich eingeordnet; Unklares kommt nach „00 Eingang/&lt;Ordnername&gt;“. Nicht für Programmordner (etwa portable Programme) – die würden zerlegt.",
+        "<b>Jede Datei einzeln</b>: Jede Datei und jeder Unterordner wird für sich eingeordnet; Unklares kommt nach „00 Eingang/_Unsortiert/&lt;Ordnername&gt;“. Nicht für Programmordner (etwa portable Programme) – die würden zerlegt.",
+        "<b>Warum „_Unsortiert“?</b> „00 Eingang“ ist der Import-Ordner von peBs Assistent: Was du dort hineinlegst, importiert er und gibt es weiter (Finanzguru-Exporte an Kontoauszüge, Belege nach Paperless …). Ordner mit „_“ vorne lässt er liegen – so landet Unklares im Eingang, ohne als neues Dokument importiert zu werden.",
         "<b>So lassen – nichts ändern</b>: Der Ordner bleibt, wie und wo er ist, auch wenn du seinen Oberordner auflöst. Hakst du einen Unterordner eines schon gewählten Ordners an, steht er gleich auf „so lassen“.",
         "<b>Ziel</b>: ein Ordner der neuen Struktur oder „Anderer oder neuer Ordner …“ – Pfad eintippen, zum Beispiel „06 Technik/Programme“. Beim Tippen werden vorhandene Ordner vorgeschlagen; gibt es den Ordner noch nicht, wird er angelegt.",
         "Unterordner gehen mit, wenn du den Oberordner wählst. Zugeklappte Ordner zeigen, wie viel darin angehakt ist.",
