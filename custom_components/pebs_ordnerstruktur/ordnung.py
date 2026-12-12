@@ -52,7 +52,8 @@ KATEGORIEN: list[dict[str, Any]] = [
         ],
         "schwach": ["=budget", "=gold"],
         "nicht": ["datenbank", "werkbank", "sitzbank", "gartenbank", "bankett", "benutzerkonto", "nutzerkonto",
-                  "kundenkonto", "spielkonto"],
+                  "kundenkonto", "spielkonto", "powerbank", "hantelbank", "eckbank", "hobelbank", "drehbank",
+                  "schulbank", "sandbank", "ofenbank", "saunabank"],
         "domains": [
             "sparda", "sparkasse", "volksbank", "vrbank", "raiffeisen", "postbank", "commerzbank", "comdirect",
             "consorsbank", "dkb.de", "ing.de", "n26.com", "traderepublic.com", "scalable.capital", "paypal", "klarna",

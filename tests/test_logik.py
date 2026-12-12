@@ -54,6 +54,8 @@ def test_dateien_einordnen() -> None:
 
 def test_ausschluesse_und_fallen() -> None:
     assert einordnen("Datenbank Sicherung", DRIVE).kat != "finanzen"  # „bank“ in „Datenbank“
+    assert einordnen("Powerbanks", DRIVE).kat != "finanzen"           # „bank“ in „Powerbank“
+    assert einordnen("Hantelbank Aufbauanleitung", DRIVE).kat != "finanzen"
     assert einordnen("Heizungssteuerung", DRIVE).kat == "haus"         # „steuer“ in „…steuerung“
     assert einordnen("Kindergarten Anmeldung", DRIVE).kat == "familie"  # nicht „Garten“
     assert einordnen("Labor Werte", DRIVE).kat == "gesundheit"          # nicht „Abo“
