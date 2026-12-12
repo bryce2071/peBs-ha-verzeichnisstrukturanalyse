@@ -53,7 +53,7 @@ class Stand(Basis):
         self.ziel = ziel
         self._attr_unique_id = f"{DOMAIN}_{ziel}_stand"
         self.entity_id = f"sensor.pebs_ordnerstruktur_{ziel}"
-        self._attr_name = k.name(ziel)  # „Meine Dateien“, der zweite Drive-Ordner (z. B. „Gemeinsame Dateien“), „Gmail“
+        self._attr_name = k.name(ziel)  # „Meine Dateien“, der zweite Drive-Ordner (z. B. „Familie“), „Gmail“
         self._attr_icon = ("mdi:folder-account-outline" if ziel == GEMEINSAM else "mdi:folder-cog-outline"
                            if ist_drive(ziel) else "mdi:email-multiple-outline")
 

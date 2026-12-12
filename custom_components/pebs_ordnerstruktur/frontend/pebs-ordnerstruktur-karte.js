@@ -1,7 +1,7 @@
 /*
  * peBs Ordnerstruktur – Karte. Wird von der Integration ausgeliefert und auf allen Dashboards geladen.
  *
- * Je Ziel (Drive-Bereich „Meine Dateien“, ein zweiter Drive-Ordner wie „Gemeinsame Dateien“, Gmail) ein Reiter mit drei
+ * Je Ziel (Drive-Bereich „Meine Dateien“, ein zweiter Drive-Ordner wie „Familie“, Gmail) ein Reiter mit drei
  * getrennten Punkten, jeweils als Aufklapp-Bereich mit Doppelpfeil rechts:
  *   1 Neue Struktur      Vorschlag ansehen, Häkchen setzen, umbenennen, ergänzen – dann „OK – Struktur anlegen“
  *   2 Vorhandenes        Ordner bzw. Labels außerhalb der neuen Struktur als Baum; anhaken, was aufgelöst werden
@@ -20,7 +20,7 @@
  */
 (() => {
   const TAG = "pebs-ordnerstruktur-karte";
-  const VERSION = "1.8.0";
+  const VERSION = "1.8.1";
   const HERKUNFT = "peBs Ordnerstruktur";
   if (customElements.get(TAG)) return;
 
@@ -1930,7 +1930,7 @@
       }
     }
 
-    // Anzeigename eines Ziels: „Meine Dateien“, der zweite Drive-Ordner (z. B. „Gemeinsame Dateien“) oder „Gmail“
+    // Anzeigename eines Ziels: „Meine Dateien“, der zweite Drive-Ordner (z. B. „Familie“) oder „Gmail“
     _name(z) { return this._d?.ziele?.[z]?.name || ZIEL_NAMEN[z] || z; }
 
     // Auftrag „umbenennen oder verschieben“ in der Karte: neuer Name und Ort ("" = bleibt im selben Ordner, "/" = oberste Ebene)
@@ -2404,7 +2404,7 @@
           "<b>Duplikate</b> (gleicher Inhalt, per Prüfsumme erkannt) kommen in den Ordner „_Duplikate/&lt;Datum Uhrzeit&gt;“. Endgültig gelöscht werden sie erst, wenn du es unter „Läufe“ willst.",
           "Gelöscht werden nur alte Ordner, die danach leer sind – Systemreste wie .DS_Store oder Thumbs.db zählen nicht.",
           "<b>„genutzt von …“</b>: Eine andere Integration hat den Ordner in ihren Einstellungen – nach dem Verschieben dort den neuen Pfad eintragen. <b>„Dienstordner?“</b>: Der Name klingt nach einem Ordner, den ein Dienst nutzt (Paperless, Docker, Immich …) – den besser so lassen.",
-          "<b>Zwei Drive-Bereiche (neu in 1.8):</b> „Meine Dateien“ (dein eigener Drive-Ordner) und ein zweiter Ordner, z. B. „Gemeinsame Dateien“, haben je einen eigenen Reiter – mit eigener Struktur, eigener Auswahl, eigener Vorschau und eigenen Läufen. Verschoben wird immer nur innerhalb eines Bereichs. Den zweiten Ordner trägst du in den Einstellungen der Integration ein (leer = aus).",
+          "<b>Zwei Drive-Bereiche (neu in 1.8):</b> „Meine Dateien“ (dein eigener Drive-Ordner) und ein zweiter Ordner, z. B. ein gemeinsamer Ordner der Familie, haben je einen eigenen Reiter – mit eigener Struktur, eigener Auswahl, eigener Vorschau und eigenen Läufen. Verschoben wird immer nur innerhalb eines Bereichs. Den zweiten Ordner trägst du in den Einstellungen der Integration ein (leer = aus).",
           "<b>Ablageorte für die anderen peBs-Integrationen (neu in 1.8):</b> Assistent, Kontoauszüge, Versicherungen, Krankenkasse sowie Strom & Wasser fragen hier nach, wo der Eingang und die Ordner zu ihrem Thema liegen – in beiden Bereichen (z. B. „02 Versicherungen“). Grundlage ist die angelegte Struktur. Benennst oder verschiebst du einen ihrer Ordner unter Punkt 3, ziehen sie von selbst mit, auch beim Rückgängigmachen. Ordner, die du außerhalb von Home Assistant umbenennst, findet sie erst nach neuem Anlegen bzw. Einlesen.",
         );
       }

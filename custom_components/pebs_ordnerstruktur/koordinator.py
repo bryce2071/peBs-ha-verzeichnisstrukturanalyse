@@ -246,7 +246,7 @@ class Ordnerstruktur:
         return ""
 
     def name(self, ziel: str) -> str:
-        """Anzeigename: „Meine Dateien“, der Name des zweiten Ordners (z. B. „Gemeinsame Dateien“) oder „Gmail“."""
+        """Anzeigename: „Meine Dateien“, der Name des zweiten Ordners (z. B. „Familie“) oder „Gmail“."""
         if not ist_drive(ziel):
             return ZIEL_NAMEN.get(ziel, ziel)
         w = self.wurzel(ziel)
