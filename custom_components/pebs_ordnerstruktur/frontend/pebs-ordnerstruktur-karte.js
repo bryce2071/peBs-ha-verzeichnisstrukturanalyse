@@ -1,7 +1,8 @@
 /*
  * peBs Ordnerstruktur – Karte. Wird von der Integration ausgeliefert und auf allen Dashboards geladen.
  *
- * Je Ziel (Synology Drive, Gmail) drei getrennte Punkte, jeweils als Aufklapp-Bereich mit Doppelpfeil rechts:
+ * Je Ziel (Drive-Bereich „Meine Dateien“, ein zweiter Drive-Ordner wie „Gemeinsame Dateien“, Gmail) ein Reiter mit drei
+ * getrennten Punkten, jeweils als Aufklapp-Bereich mit Doppelpfeil rechts:
  *   1 Neue Struktur      Vorschlag ansehen, Häkchen setzen, umbenennen, ergänzen – dann „OK – Struktur anlegen“
  *   2 Vorhandenes        Ordner bzw. Labels außerhalb der neuen Struktur als Baum; anhaken, was aufgelöst werden
  *     auflösen           soll – Art (übernehmen, als Unterordner, einzeln einsortieren, so lassen) und Ziel (Ordner der
@@ -14,18 +15,19 @@
  * Läuft etwas, zeigt ein Balken den Fortschritt; „Abbrechen“ hält nach dem aktuellen Schritt an.
  *
  * type: custom:pebs-ordnerstruktur-karte
- * ziel: drive          # optional: nur ein Ziel zeigen (drive oder gmail)
+ * ziel: drive          # optional: nur ein Ziel zeigen (drive, gemeinsam oder gmail)
  * titel: Ordnerstruktur # optional
  */
 (() => {
   const TAG = "pebs-ordnerstruktur-karte";
-  const VERSION = "1.7.0";
+  const VERSION = "1.8.0";
   const HERKUNFT = "peBs Ordnerstruktur";
   if (customElements.get(TAG)) return;
 
   const DOMAIN = "pebs_ordnerstruktur";
-  const ZIEL_NAMEN = { drive: "Synology Drive", gmail: "Gmail" };
-  const ZIEL_ICON = { drive: "mdi:folder-network-outline", gmail: "mdi:gmail" };
+  const ZIEL_NAMEN = { drive: "Synology Drive", gemeinsam: "Zweiter Drive-Ordner", gmail: "Gmail" };
+  const ZIEL_ICON = { drive: "mdi:folder-network-outline", gemeinsam: "mdi:folder-account-outline", gmail: "mdi:gmail" };
+  const ZIELE_ALLE = ["drive", "gemeinsam", "gmail"];
   const ICON_ZU = "mdi:chevron-double-down";
   const ICON_AUF = "mdi:chevron-double-up";
   const LAUF_ICON = {
@@ -1845,8 +1847,8 @@
       this._selStand = {};
       this._umb = {};
       this._umbStand = {};
-      this._suche = { drive: "", gmail: "" };
-      this._suche3 = { drive: "", gmail: "" };
+      this._suche = { drive: "", gemeinsam: "", gmail: "" };
+      this._suche3 = { drive: "", gemeinsam: "", gmail: "" };
       this._bestaetigt = {};
       this._frage = null;
       this._protokolle = {};
@@ -1867,7 +1869,7 @@
     static getStubConfig() { return {}; }
     setConfig(config) {
       this._config = config || {};
-      if (this._config.ziel && !["drive", "gmail"].includes(this._config.ziel)) throw new Error("ziel: drive oder gmail");
+      if (this._config.ziel && !ZIELE_ALLE.includes(this._config.ziel)) throw new Error("ziel: drive, gemeinsam oder gmail");
     }
     getCardSize() { return 12; }
     getGridOptions() { return { columns: 12, min_columns: 6 }; }
@@ -1927,6 +1929,9 @@
         }
       }
     }
+
+    // Anzeigename eines Ziels: „Meine Dateien“, der zweite Drive-Ordner (z. B. „Gemeinsame Dateien“) oder „Gmail“
+    _name(z) { return this._d?.ziele?.[z]?.name || ZIEL_NAMEN[z] || z; }
 
     // Auftrag „umbenennen oder verschieben“ in der Karte: neuer Name und Ort ("" = bleibt im selben Ordner, "/" = oberste Ebene)
     _umbEintrag(quelle, ziel) {
@@ -2027,6 +2032,15 @@
       return Promise.resolve();
     }
 
+    // Festgelegte Ziele einzelner Dateien (z. B. von Claude) für eine Quelle verwerfen – der Rest der Auswahl bleibt
+    async _festeWeg(z, quelle) {
+      clearTimeout(this._st?.[z]);
+      if (this._speichernGeplant) this._speichernGeplant[z] = false;
+      const auswahl = [...(this._sel[z] || new Map()).entries()].map(([q, v]) => ({ quelle: q, ziel: v.art === "bleibt" ? null : v.ziel || null, art: v.art, ...(q === quelle ? { dateien: {} } : {}) }));
+      this._selStand[z] = JSON.stringify(auswahl.map(({ dateien, ...x }) => x));
+      await this._dienst("auswahl_setzen", { ziel: z, auswahl }, "Feste Ziele verworfen");
+    }
+
     // ------------------------------------------------------------ Fortschritt ohne Neuzeichnen
     _jobsZeigen(jobs) {
       if (!this._d) return;
@@ -2068,11 +2082,11 @@
       e.preventDefault();
       if (a === "tab") { this._tab = el.dataset.t; this._render(); }
       else if (a === "auf") { const k = el.dataset.k; this._offen.has(k) ? this._offen.delete(k) : this._offen.add(k); this._render(); }
-      else if (a === "ueberlegen") this._dienst("ueberlegen", { ziel: z }, `${ZIEL_NAMEN[z]}: Struktur wird überlegt …`);
+      else if (a === "ueberlegen") this._dienst("ueberlegen", { ziel: z }, `${this._name(z)}: Struktur wird überlegt …`);
       else if (a === "einlesen") {
         // Animierter Knopf: ⟳ dreht sich, bis das Einlesen im Hintergrund fertig ist, danach ✓ bzw. Grund
         PebsAktualisieren.anbinden(this.shadowRoot).aktualisieren(el, async () => {
-          if (!(await this._dienst("einlesen", { ziel: z }, `${ZIEL_NAMEN[z]} wird neu eingelesen …`))) return false;
+          if (!(await this._dienst("einlesen", { ziel: z }, `${this._name(z)} wird neu eingelesen …`))) return false;
           const bis = Date.now() + 30 * 60e3;
           let gesehen = false;
           for (let i = 0; Date.now() < bis && this.isConnected; i++) {
@@ -2092,6 +2106,7 @@
       else if (a === "entfernen") { this._entfernen(z, Number(el.dataset.i)); }
       else if (a === "alle_sicheren") this._alleSicheren(z);
       else if (a === "auswahl_leeren") { this._sel[z] = new Map(); this._auswahlSpeichern(z); this._render(); }
+      else if (a === "feste_weg") this._festeWeg(z, el.dataset.p);
       else if (a === "vorschau") this._vorschau(z);
       else if (a === "aufloesen") this._aufloesen(z);
       else if (a === "vorschau_umbau") this._vorschauUmbau(z);
@@ -2238,7 +2253,7 @@
       const liste = this._edit[z] || [];
       if (!liste.some((e) => e.wahl)) { this._melden("Es ist kein Ordner angehakt.", true); return; }
       await this._dienst("anlegen", { ziel: z, ordner: liste.map((e) => ({ pfad: e.pfad, kat: e.kat ?? null, unter: e.unter ?? null, wahl: !!e.wahl, anzahl: e.anzahl || 0, grund: e.grund || "", beispiele: e.beispiele || [] })) },
-        `${ZIEL_NAMEN[z]}: Struktur wird angelegt …`);
+        `${this._name(z)}: Struktur wird angelegt …`);
     }
 
     // ------------------------------------------------------------ Auswahl
@@ -2302,7 +2317,7 @@
     async _aufloesen(z) {
       if (!this._bestaetigt[z]) return;
       this._bestaetigt[z] = false;
-      await this._dienst("aufloesen", { ziel: z }, `${ZIEL_NAMEN[z]}: Auflösen läuft …`);
+      await this._dienst("aufloesen", { ziel: z }, `${this._name(z)}: Auflösen läuft …`);
     }
 
     async _vorschauUmbau(z) {
@@ -2316,7 +2331,7 @@
     async _umbauen(z) {
       if (!this._bestaetigt[z]) return;
       this._bestaetigt[z] = false;
-      await this._dienst("umbauen", { ziel: z }, `${ZIEL_NAMEN[z]}: Umbenennen/Verschieben läuft …`);
+      await this._dienst("umbauen", { ziel: z }, `${this._name(z)}: Umbenennen/Verschieben läuft …`);
     }
 
     async _protokollLaden(id) {
@@ -2345,7 +2360,7 @@
       else if (!this._d) inhalt = `<div class="leise">Lädt …</div>`;
       else if (!ziele.length) inhalt = `<div class="leise">Weder Synology Drive noch Gmail eingerichtet – in den Einstellungen der Integration eine WebDAV-Verbindung oder ein IMAP-Postfach wählen.</div>`;
       else inhalt = this._tab === "laeufe" ? this._laeufeHtml(laeufe) : this._zielHtml(this._tab);
-      const reiter = [...ziele.map((z) => `<button class="${this._tab === z ? "an" : ""}" data-a="tab" data-t="${z}"><ha-icon icon="${ZIEL_ICON[z]}"></ha-icon>${ZIEL_NAMEN[z]}${this._d?.ziele?.[z]?.job ? ' <ha-icon icon="mdi:progress-clock"></ha-icon>' : ""}</button>`),
+      const reiter = [...ziele.map((z) => `<button class="${this._tab === z ? "an" : ""}" data-a="tab" data-t="${z}"><ha-icon icon="${ZIEL_ICON[z] || ZIEL_ICON.drive}"></ha-icon>${this._name(z)}${this._d?.ziele?.[z]?.job ? ' <ha-icon icon="mdi:progress-clock"></ha-icon>' : ""}</button>`),
         `<button class="${this._tab === "laeufe" ? "an" : ""}" data-a="tab" data-t="laeufe"><ha-icon icon="mdi:format-list-checks"></ha-icon>Läufe <span class="zahl">${zahl(laeufe.length)}${laufend ? " · läuft" : ""}</span></button>`].join("");
       const meldung = (this._meldung ? `<div class="banner ${this._meldung.fehler ? "fehler" : "hinweis"}"><div class="zeile"><ha-icon icon="${this._meldung.fehler ? "mdi:alert-circle-outline" : "mdi:information-outline"}"></ha-icon>${esc(this._meldung.text)}</div></div>` : "")
         + (this._d?.version && this._d.version !== VERSION ? `<div class="banner hinweis"><div class="zeile"><ha-icon icon="mdi:update"></ha-icon>Karte ${esc(VERSION)}, Integration ${esc(this._d.version)} – bitte Home Assistant neu starten bzw. die Seite neu laden.</div></div>` : "");
@@ -2389,6 +2404,8 @@
           "<b>Duplikate</b> (gleicher Inhalt, per Prüfsumme erkannt) kommen in den Ordner „_Duplikate/&lt;Datum Uhrzeit&gt;“. Endgültig gelöscht werden sie erst, wenn du es unter „Läufe“ willst.",
           "Gelöscht werden nur alte Ordner, die danach leer sind – Systemreste wie .DS_Store oder Thumbs.db zählen nicht.",
           "<b>„genutzt von …“</b>: Eine andere Integration hat den Ordner in ihren Einstellungen – nach dem Verschieben dort den neuen Pfad eintragen. <b>„Dienstordner?“</b>: Der Name klingt nach einem Ordner, den ein Dienst nutzt (Paperless, Docker, Immich …) – den besser so lassen.",
+          "<b>Zwei Drive-Bereiche (neu in 1.8):</b> „Meine Dateien“ (dein eigener Drive-Ordner) und ein zweiter Ordner, z. B. „Gemeinsame Dateien“, haben je einen eigenen Reiter – mit eigener Struktur, eigener Auswahl, eigener Vorschau und eigenen Läufen. Verschoben wird immer nur innerhalb eines Bereichs. Den zweiten Ordner trägst du in den Einstellungen der Integration ein (leer = aus).",
+          "<b>Ablageorte für die anderen peBs-Integrationen (neu in 1.8):</b> Assistent, Kontoauszüge, Versicherungen, Krankenkasse sowie Strom & Wasser fragen hier nach, wo der Eingang und die Ordner zu ihrem Thema liegen – in beiden Bereichen (z. B. „02 Versicherungen“). Grundlage ist die angelegte Struktur. Benennst oder verschiebst du einen ihrer Ordner unter Punkt 3, ziehen sie von selbst mit, auch beim Rückgängigmachen. Ordner, die du außerhalb von Home Assistant umbenennst, findet sie erst nach neuem Anlegen bzw. Einlesen.",
         );
       }
       punkte.push(
@@ -2436,12 +2453,13 @@
         "<b>Inhalt übernehmen</b>: Der Inhalt kommt direkt ins Ziel. Was eindeutig in einen Unterordner des Ziels gehört, landet dort.",
         "<b>Als Unterordner</b>: Der Ordner wandert mit seinem Namen ins Ziel, zum Beispiel „AXA“ → „02 Versicherungen/AXA“.",
         "<b>Jede Datei einzeln</b>: Jede Datei und jeder Unterordner wird für sich eingeordnet; Unklares kommt nach „00 Eingang/_Unsortiert/&lt;Ordnername&gt;“. Nicht für Programmordner (etwa portable Programme) – die würden zerlegt.",
-        "<b>Warum „_Unsortiert“?</b> „00 Eingang“ ist der Import-Ordner von peBs Assistent: Was du dort hineinlegst, importiert er und gibt es weiter (Finanzguru-Exporte an Kontoauszüge, Belege nach Paperless …). Ordner mit „_“ vorne lässt er liegen – so landet Unklares im Eingang, ohne als neues Dokument importiert zu werden.",
+        "<b>Warum „_Unsortiert“?</b> „00 Eingang“ in „Meine Dateien“ ist der Import-Ordner von peBs Assistent: Was du dort hineinlegst, importiert er und gibt es weiter (Finanzguru-Exporte an Kontoauszüge, Belege nach Paperless …). Ordner mit „_“ vorne lässt er liegen – so landet Unklares im Eingang, ohne als neues Dokument importiert zu werden. Im zweiten Bereich ist „00 Eingang/_Unsortiert“ einfach der Platz für Unklares.",
         "<b>So lassen – nichts ändern</b>: Der Ordner bleibt, wie und wo er ist, auch wenn du seinen Oberordner auflöst. Hakst du einen Unterordner eines schon gewählten Ordners an, steht er gleich auf „so lassen“.",
         "<b>Ziel</b>: ein Ordner der neuen Struktur oder „Anderer oder neuer Ordner …“ – Pfad eintippen, zum Beispiel „06 Technik/Programme“. Beim Tippen werden vorhandene Ordner vorgeschlagen; gibt es den Ordner noch nicht, wird er angelegt.",
         "Unterordner gehen mit, wenn du den Oberordner wählst. Zugeklappte Ordner zeigen, wie viel darin angehakt ist.",
         "„Alle sicheren Empfehlungen anhaken“ hakt nur oberste Ordner mit sicherer Empfehlung an.",
         "<b>Vorschau berechnen</b> liest die Auswahl frisch ein, prüft auf Duplikate und zeigt, was passiert. Sie gilt eine Stunde und nur für genau diese Auswahl. Erst nach dem Häkchen „Ich habe die Vorschau geprüft“ geht „Jetzt auflösen“.",
+        "<b>Von Claude einordnen lassen (neu in 1.8):</b> Sag Claude im Chat, dass es einordnen soll. Claude liest Ordner- und Dateinamen über Home Assistant (Dienste „daten“ und „dateien“), setzt je Ordner Art und Ziel und für einzelne Dateien ein festes Ziel – zu erkennen an „… mit festem Ziel“. Feste Ziele gelten vor der Empfehlung, auch wenn der Ordner sonst als Ganzes wandert. Du prüfst die Vorschau und startest „Jetzt auflösen“ selbst. „Feste Ziele verwerfen“ nimmt sie für einen Ordner wieder heraus; änderst du Art oder Ziel, bleiben sie.",
         "Unter der Liste (Empfehlungen der obersten Ordner) und unter der Vorschau: <b>Kopieren</b>, <b>Teilen</b>, <b>Als Aufgabe</b> und <b>Claude fragen</b>.",
       ]);
     }
@@ -2566,7 +2584,7 @@
         const liste = this._edit[z] || [];
         const neu = liste.filter((e) => e.wahl && !e.vorhanden).length;
         const gewaehlt = liste.filter((e) => e.wahl);
-        const wg = this._wg({ id: `${z}:vorschlag`, titel: `${ZIEL_NAMEN[z]}: Vorschlag für die neue Struktur`,
+        const wg = this._wg({ id: `${z}:vorschlag`, titel: `${this._name(z)}: Vorschlag für die neue Struktur`,
           text: PebsWeitergeben.text(`Vorschlag vom ${zeit(v.erstellt)}: ${mz(gewaehlt.length, eins, viele)}, ${zahl(neu)} davon neu`,
             gewaehlt.map((e) => `${e.pfad}${e.vorhanden ? " (gibt es schon)" : " (neu)"}${e.grund ? ` – ${e.grund}` : ""}`)) });
         return `<div class="leise">Vorschlag vom ${esc(zeit(v.erstellt))}${v.von_hand ? " (von Hand gesetzt)" : ""}: ${mz(liste.filter((e) => e.wahl).length, eins, viele)} angehakt, ${zahl(neu)} davon neu. Häkchen weg = wird nicht angelegt; Stift = umbenennen; Plus = ${z === "gmail" ? "Unterlabel" : "Unterordner"} ergänzen.${s ? " Die bisher angelegte Struktur bleibt, bis du OK gibst." : ""}</div>
@@ -2577,7 +2595,7 @@
       const liste = (s?.ordner || []).slice().sort((a, b) => a.pfad.localeCompare(b.pfad, "de"));
       return `<div class="leise">${mz(liste.length, eins, viele)} angelegt am ${esc(zeit(s?.angelegt))}. Ein neuer Vorschlag ändert nichts, bis du wieder OK gibst.</div>
         ${this._klappe(`d:${z}:struktur`, "mehr", '<ha-icon icon="mdi:chevron-right"></ha-icon>Struktur ansehen', `<div>${this._baumHtml(z, liste, false)}</div>`)}
-        ${this._wg({ id: `${z}:struktur`, titel: `${ZIEL_NAMEN[z]}: neue Struktur`, text: PebsWeitergeben.text(`${mz(liste.length, eins, viele)}, angelegt am ${zeit(s?.angelegt)}`, liste.map((e) => e.pfad)) }, true)}
+        ${this._wg({ id: `${z}:struktur`, titel: `${this._name(z)}: neue Struktur`, text: PebsWeitergeben.text(`${mz(liste.length, eins, viele)}, angelegt am ${zeit(s?.angelegt)}`, liste.map((e) => e.pfad)) }, true)}
         <div class="knoepfe"><button class="knopf" data-a="ueberlegen" data-z="${z}" ${job ? "disabled" : ""}><ha-icon icon="mdi:lightbulb-on-outline"></ha-icon>Struktur neu überlegen</button></div>`;
     }
 
@@ -2619,8 +2637,10 @@
         const offen = this._offen.has(key) || !!treffer;
         const v = k.vorschlag || {};
         const meta = gmail ? mz(k.gesamt, "Mail", "Mails") : `${mz(k.gesamt, "Datei", "Dateien")}${k.groesse ? ` · ${groesse(k.groesse)}` : ""}${k.unterordner ? ` · ${mz(k.unterordner, "Unterordner", "Unterordner")}` : ""}`;
+        const fest = Object.keys((zd.auswahl || []).find((a) => a.quelle === k.pfad)?.dateien || {}).length;
         const marken = [
           k.genutzt_von?.length ? `<span class="marke warn" title="In den Einstellungen dieser Integration eingetragen">genutzt von ${esc(k.genutzt_von.join(", "))}</span>` : "",
+          fest ? `<span class="marke neu" title="Ziel je Datei festgelegt, z. B. von Claude im Chat">${mz(fest, "Datei", "Dateien")} mit festem Ziel</span>` : "",
           k.dienst ? '<span class="marke warn" title="Der Name klingt nach einem Ordner, den ein Dienst nutzt">Dienstordner?</span>' : "",
           sel?.art === "bleibt" ? '<span class="marke">bleibt</span>' : "",
           hatKinder && !offen && darin(m.keys(), k.pfad) ? `<span class="marke neu">${zahl(darin(m.keys(), k.pfad))} darin angehakt</span>` : "",
@@ -2635,6 +2655,7 @@
           else if (sel.art === "je_datei") zielWahl = `<select disabled><option>${gmail ? "Ziel je Mail" : "Ziel je Datei"} (Unklares → ${esc(zd.auffang || "Eingang")})</option></select>`;
           else zielWahl = `<select data-a="zielwahl" data-z="${z}" data-p="${esc(k.pfad)}">${optionen.map((p) => `<option value="${esc(p)}" ${!eigen && p === sel.ziel ? "selected" : ""}>${esc(p)}</option>`).join("")}<option value="__eigen__" ${eigen ? "selected" : ""}>${gmail ? "Anderes oder neues Label …" : "Anderer oder neuer Ordner …"}</option></select>`;
           unten = `<div class="wahl">${artWahl}${zielWahl}</div>`;
+          if (fest && sel.art !== "bleibt") unten += `<div class="ziel-text"><ha-icon icon="mdi:pin-outline" class="grau"></ha-icon> ${mz(fest, "Datei hat", "Dateien haben")} ein festes Ziel (z. B. von Claude im Chat eingeordnet) – das gilt vor der Empfehlung, die Vorschau zeigt es. <button class="knopf klein" data-a="feste_weg" data-z="${z}" data-p="${esc(k.pfad)}"><ha-icon icon="mdi:pin-off-outline"></ha-icon>Feste Ziele verwerfen</button></div>`;
           if (eigen) {
             const da = sel.ziel && pfade.has(sel.ziel.toLowerCase());
             unten += `<input class="eigen" type="text" data-a="zielpfad" data-z="${z}" data-p="${esc(k.pfad)}" list="ordner-${z}" value="${esc(sel.ziel || "")}" placeholder="${gmail ? "Label eintippen, z. B. Projekte/Alt" : "Ordner eintippen, z. B. 06 Technik/Programme"} – wird angelegt, wenn es ihn nicht gibt">
@@ -2667,7 +2688,7 @@
         return v.ziel ? `${name}: → ${v.ziel} (${artText(v.art, k.name)}, ${SICHERHEIT[v.sicherheit] || "unklar"})${v.grund ? ` – ${v.grund}` : ""}${wahl}`
           : `${name}: ${gmail ? "jede Mail" : "jede Datei"} einzeln einsortieren (unklar)${v.grund ? ` – ${v.grund}` : ""}${wahl}`;
       });
-      const wgEmpf = liste.length ? this._wg({ id: `${z}:empfehlungen`, titel: `${ZIEL_NAMEN[z]}: Empfehlungen für vorhandene ${viele}`,
+      const wgEmpf = liste.length ? this._wg({ id: `${z}:empfehlungen`, titel: `${this._name(z)}: Empfehlungen für vorhandene ${viele}`,
         text: PebsWeitergeben.text(`Eingelesen ${zeit(b.stand)} – oberste Ebene:`, empf) }) : "";
       const aktiv = [...m.values()].filter((x) => x.art !== "bleibt").length;
       const vorschau = zd.vorschau && (zd.vorschau.modus || "aufloesen") === "aufloesen" ? this._vorschauHtml(z, zd) : "";
@@ -2777,7 +2798,7 @@
       const umb = (v.umbenannt || []).map((x) => `<li><ha-icon icon="mdi:rename-outline" class="grau"></ha-icon><span>${esc(x.von)} <span class="leise">→ ${esc(x.nach)}</span></span></li>`).join("");
       const ok = !!this._bestaetigt[z];
       const job = !!zd.job;
-      const wgVorschau = this._wg({ id: `${z}:vorschau:${v.erstellt}`, titel: `${ZIEL_NAMEN[z]}: Vorschau – ${umbau ? "umbenennen/verschieben" : "auflösen"}`,
+      const wgVorschau = this._wg({ id: `${z}:vorschau:${v.erstellt}`, titel: `${this._name(z)}: Vorschau – ${umbau ? "umbenennen/verschieben" : "auflösen"}`,
         text: PebsWeitergeben.text(`Berechnet ${zeit(v.erstellt)}, gilt bis ${zeit(v.gueltig_bis)}`, chips.map(([, t]) => t).join(" · "),
           (v.hinweise || []).map((h) => `Achtung: ${h}`),
           (v.quellen || []).map((q) => (q.art === "bleibt" ? `${q.quelle}: bleibt, wie ${gmail ? "es" : "er"} ist`
@@ -2801,7 +2822,7 @@
     _laeufeHtml(laeufe) {
       const ziele = Object.keys(this._d?.ziele || {});
       const filter = ziele.length > 1 && !this._config?.ziel
-        ? `<div class="filter">${[["alle", "Alle"], ...ziele.map((z) => [z, ZIEL_NAMEN[z]])].map(([k, t]) => `<button class="knopf klein${this._laufFilter === k ? " haupt" : ""}" data-a="lauffilter" data-f="${k}">${t}</button>`).join("")}</div>` : "";
+        ? `<div class="filter">${[["alle", "Alle"], ...ziele.map((z) => [z, this._name(z)])].map(([k, t]) => `<button class="knopf klein${this._laufFilter === k ? " haupt" : ""}" data-a="lauffilter" data-f="${k}">${t}</button>`).join("")}</div>` : "";
       const liste = laeufe.filter((l) => this._laufFilter === "alle" || l.ziel === this._laufFilter);
       if (!liste.length) return `${this._hilfeLaeufe()}${filter}<div class="leise">Noch keine Läufe.</div>`;
       return `${this._hilfeLaeufe()}${filter}<div>${liste.map((l) => this._laufHtml(l)).join("")}</div>`;
@@ -2812,13 +2833,13 @@
       const offen = this._offen.has(key);
       const [stText, stFarbe] = STATUS[l.status] || [l.status, "var(--secondary-text-color)"];
       const kopf = `<div class="lkopf" data-a="auf" data-k="${key}"><ha-icon class="art" icon="${LAUF_ICON[l.art] || "mdi:playlist-check"}"></ha-icon>
-        <div class="lmitte"><div class="ltitel">${esc(ZIEL_NAMEN[l.ziel] || l.ziel)} · ${esc(l.titel)}<span class="status" style="background:${stFarbe}">${esc(stText)}</span>${l.rueckgaengig === "erledigt" ? '<span class="marke">rückgängig gemacht</span>' : ""}</div>
+        <div class="lmitte"><div class="ltitel">${esc(this._name(l.ziel))} · ${esc(l.titel)}<span class="status" style="background:${stFarbe}">${esc(stText)}</span>${l.rueckgaengig === "erledigt" ? '<span class="marke">rückgängig gemacht</span>' : ""}</div>
         <div class="ltext">${esc(zeit(l.ende || l.start))}${l.text ? ` · ${esc(l.text)}` : ""}</div></div><ha-icon class="lpfeil" icon="mdi:chevron-right"></ha-icon></div>`;
       if (!offen) return `<div class="lauf">${kopf}</div>`;
       const job = !!this._d?.ziele?.[l.ziel]?.job;
       const aktionen = [];
       if (l.rueckgaengig === "moeglich") aktionen.push(`<button class="knopf" data-a="frage" data-f="rueckgaengig" data-id="${esc(l.id)}" ${job ? "disabled" : ""}><ha-icon icon="mdi:undo-variant"></ha-icon>Rückgängig machen</button>`);
-      if (l.ziel === "drive" && l.quarantaene && !l.duplikate_geloescht && (l.zahlen?.duplikate || 0) > 0) aktionen.push(`<button class="knopf gefahr" data-a="frage" data-f="duplikate" data-id="${esc(l.id)}" ${job ? "disabled" : ""}><ha-icon icon="mdi:delete-sweep-outline"></ha-icon>Duplikate endgültig löschen</button>`);
+      if (l.ziel !== "gmail" && l.quarantaene && !l.duplikate_geloescht && (l.zahlen?.duplikate || 0) > 0) aktionen.push(`<button class="knopf gefahr" data-a="frage" data-f="duplikate" data-id="${esc(l.id)}" ${job ? "disabled" : ""}><ha-icon icon="mdi:delete-sweep-outline"></ha-icon>Duplikate endgültig löschen</button>`);
       if (l.eintraege) aktionen.push(`<button class="knopf" data-a="protokoll" data-id="${esc(l.id)}"><ha-icon icon="mdi:text-box-search-outline"></ha-icon>Protokoll</button>`);
       let frage = "";
       if (this._frage && this._frage.id === l.id) {
@@ -2854,7 +2875,7 @@
         <div class="leise">Start ${esc(zeit(l.start))}${l.ende ? ` · Ende ${esc(zeit(l.ende))}` : ""}${l.von_lauf ? " · bezieht sich auf einen früheren Lauf" : ""}${l.rueckgaengig_lauf ? " · wurde rückgängig gemacht" : ""}</div>
         ${auswahl ? `<ul class="liste">${auswahl}</ul>` : ""}
         ${aktionen.length ? `<div class="knoepfe">${aktionen.join("")}</div>` : ""}${frage}${protokoll}
-        ${this._wg({ id: `lauf:${l.id}`, titel: `${ZIEL_NAMEN[l.ziel] || l.ziel}: ${l.titel} (${zeit(l.ende || l.start)})`,
+        ${this._wg({ id: `lauf:${l.id}`, titel: `${this._name(l.ziel)}: ${l.titel} (${zeit(l.ende || l.start)})`,
           text: PebsWeitergeben.text(`${stText}${l.text ? ` – ${l.text}` : ""}`, zchips.join(" · "), `Start ${zeit(l.start)}${l.ende ? ` · Ende ${zeit(l.ende)}` : ""}`,
             (l.auswahl || []).map((a) => `${a.quelle === "." ? "Dateien im Hauptordner" : a.quelle} ${a.art === "bleibt" ? "bleibt" : `→ ${a.ziel || "einzeln einsortiert"}`}`)) }, true)}</div></div>`;
     }

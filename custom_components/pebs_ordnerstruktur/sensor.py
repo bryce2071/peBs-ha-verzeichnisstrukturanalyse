@@ -1,4 +1,4 @@
-"""Sensoren: Stand für Synology Drive und Gmail (Phase, Fortschritt, letzter Lauf) und die Zahl der Läufe.
+"""Sensoren: Stand je Drive-Bereich und für Gmail (Phase, Fortschritt, letzter Lauf) und die Zahl der Läufe.
 
 Attribute werden nicht aufgezeichnet; Ordner- und Labelnamen stehen nur in der Karte (für Administratoren).
 """
@@ -14,7 +14,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from .const import DOMAIN, DRIVE, SIGNAL_NEU
+from .const import DOMAIN, GEMEINSAM, SIGNAL_NEU, ist_drive
 from .koordinator import Ordnerstruktur
 
 PHASEN = ["neu", "vorschlag", "angelegt", "vorschau", "laeuft", "fehler"]
@@ -53,8 +53,9 @@ class Stand(Basis):
         self.ziel = ziel
         self._attr_unique_id = f"{DOMAIN}_{ziel}_stand"
         self.entity_id = f"sensor.pebs_ordnerstruktur_{ziel}"
-        self._attr_name = "Synology Drive" if ziel == DRIVE else "Gmail"
-        self._attr_icon = "mdi:folder-cog-outline" if ziel == DRIVE else "mdi:email-multiple-outline"
+        self._attr_name = k.name(ziel)  # „Meine Dateien“, der zweite Drive-Ordner (z. B. „Gemeinsame Dateien“), „Gmail“
+        self._attr_icon = ("mdi:folder-account-outline" if ziel == GEMEINSAM else "mdi:folder-cog-outline"
+                           if ist_drive(ziel) else "mdi:email-multiple-outline")
 
     @property
     def native_value(self) -> str:

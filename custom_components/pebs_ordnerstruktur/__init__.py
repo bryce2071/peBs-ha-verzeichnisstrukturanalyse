@@ -3,7 +3,10 @@ Ordner bzw. Labels darin auflösen; Duplikate werden dabei aussortiert. Getrennt
 Labels umbenennen oder verschieben. Jeder Lauf steht in einer Liste und lässt sich rückgängig machen.
 
 Zugang ohne eigene Zugangsdaten: Synology Drive über die Integration WebDAV, Gmail über die Integration IMAP
-(App-Passwort). Die Karte ``custom:pebs-ordnerstruktur-karte`` wird automatisch auf allen Dashboards geladen.
+(App-Passwort). Für Drive gibt es zwei Bereiche: den eigenen Drive-Ordner („Meine Dateien“) und optional einen zweiten,
+z. B. gemeinsamen Ordner – jeder mit eigener Struktur. Der Dienst ``ablageorte`` sagt anderen peBs-Integrationen, wo
+Eingang und die Ordner je Thema liegen; ``dateien`` liefert die Dateien vorhandener Ordner (für das Einordnen durch
+Claude im Chat). Die Karte ``custom:pebs-ordnerstruktur-karte`` wird automatisch auf allen Dashboards geladen.
 Alle Dienste und die Daten der Karte sind nur für Administratoren.
 """
 
@@ -24,10 +27,14 @@ from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.typing import ConfigType
 
 from .const import (
+    ALLE_ZIELE,
+    DATEIEN_MAX,
     DIENST_ABBRECHEN,
+    DIENST_ABLAGEORTE,
     DIENST_ANLEGEN,
     DIENST_AUFLOESEN,
     DIENST_AUSWAHL,
+    DIENST_DATEIEN,
     DIENST_DATEN,
     DIENST_DUPLIKATE_LOESCHEN,
     DIENST_EINLESEN,
@@ -38,8 +45,7 @@ from .const import (
     DIENST_VORSCHAU,
     DIENST_VORSCHLAG,
     DOMAIN,
-    DRIVE,
-    GMAIL,
+    DRIVE_ZIELE,
     KARTE_URL,
     NAME,
     SIGNAL_NEU,
@@ -56,7 +62,7 @@ CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 type OrdnerConfigEntry = ConfigEntry[Ordnerstruktur]
 
-_ZIEL = vol.In([DRIVE, GMAIL])
+_ZIEL = vol.In(list(ALLE_ZIELE))
 _ORDNER = vol.All(cv.ensure_list, [vol.Any(cv.string, dict)])
 SCHEMA_ZIEL = vol.Schema({vol.Required("ziel"): _ZIEL})
 SCHEMA_DATEN = vol.Schema({vol.Optional("ziel"): _ZIEL})
@@ -67,6 +73,13 @@ SCHEMA_UMBAU = vol.Schema({vol.Required("ziel"): _ZIEL, vol.Required("auftraege"
 SCHEMA_VORSCHAU = vol.Schema({vol.Required("ziel"): _ZIEL,
                               vol.Optional("modus", default="aufloesen"): vol.In(["aufloesen", "umbau"])})
 SCHEMA_LAUF = vol.Schema({vol.Required("lauf"): cv.string})
+SCHEMA_ABLAGEORTE = vol.Schema({vol.Optional("themen"): vol.All(cv.ensure_list, [cv.string]),
+                                vol.Optional("ziel"): vol.In(list(DRIVE_ZIELE)),
+                                vol.Optional("ordner", default=False): cv.boolean})
+SCHEMA_DATEIEN = vol.Schema({vol.Required("ziel"): vol.In(list(DRIVE_ZIELE)),
+                             vol.Optional("ordner"): vol.All(cv.ensure_list, [cv.string]),
+                             vol.Optional("max", default=500): vol.All(vol.Coerce(int), vol.Range(min=1, max=DATEIEN_MAX)),
+                             vol.Optional("nur_unklar", default=False): cv.boolean})
 
 
 def _geladen(hass: HomeAssistant) -> Ordnerstruktur | None:
@@ -130,6 +143,15 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     async def _daten(call: ServiceCall) -> ServiceResponse:
         return (await _admin(hass, call)).dienst_daten(call.data.get("ziel"))
 
+    async def _ablageorte(call: ServiceCall) -> ServiceResponse:
+        return (await _admin(hass, call)).ablageorte(call.data.get("themen"), call.data.get("ziel"),
+                                                     bool(call.data.get("ordner")))
+
+    async def _dateien(call: ServiceCall) -> ServiceResponse:
+        return (await _admin(hass, call)).dateien_liste(call.data["ziel"], call.data.get("ordner"),
+                                                        int(call.data.get("max") or 500),
+                                                        bool(call.data.get("nur_unklar")))
+
     def anmelden(name: str, funktion: Any, schema: vol.Schema | None, antwort: SupportsResponse) -> None:
         hass.services.async_register(DOMAIN, name, funktion, schema=schema, supports_response=antwort)
 
@@ -147,6 +169,8 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     anmelden(DIENST_DUPLIKATE_LOESCHEN, _duplikate, SCHEMA_LAUF, optional)
     anmelden(DIENST_ABBRECHEN, _abbrechen, SCHEMA_ZIEL, optional)
     anmelden(DIENST_DATEN, _daten, SCHEMA_DATEN, nur)
+    anmelden(DIENST_ABLAGEORTE, _ablageorte, SCHEMA_ABLAGEORTE, nur)
+    anmelden(DIENST_DATEIEN, _dateien, SCHEMA_DATEIEN, nur)
 
     websocket_api.async_register_command(hass, ws_daten)
     websocket_api.async_register_command(hass, ws_abonnieren)
@@ -223,7 +247,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: OrdnerConfigEntry) -> N
     daten = await haupt.async_load() or {}
     for lauf in daten.get("laeufe") or []:
         await Store(hass, SPEICHER_VERSION, f"{DOMAIN}.{entry.entry_id}.lauf_{lauf.get('id')}").async_remove()
-    for ziel in (DRIVE, GMAIL):
+    for ziel in ALLE_ZIELE:
         await Store(hass, SPEICHER_VERSION, f"{DOMAIN}.{entry.entry_id}.bestand_{ziel}").async_remove()
     await haupt.async_remove()
 

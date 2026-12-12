@@ -6,6 +6,7 @@ ueberlegen:
         select:
           options:
             - drive
+            - gemeinsam
             - gmail
 
 einlesen:
@@ -16,6 +17,7 @@ einlesen:
         select:
           options:
             - drive
+            - gemeinsam
             - gmail
 
 vorschlag_setzen:
@@ -26,6 +28,7 @@ vorschlag_setzen:
         select:
           options:
             - drive
+            - gemeinsam
             - gmail
     ordner:
       required: true
@@ -41,6 +44,7 @@ anlegen:
         select:
           options:
             - drive
+            - gemeinsam
             - gmail
     ordner:
       selector:
@@ -54,10 +58,11 @@ auswahl_setzen:
         select:
           options:
             - drive
+            - gemeinsam
             - gmail
     auswahl:
       required: true
-      example: '[{"quelle": "Alte Ordner/Versicherung", "ziel": "02 Versicherungen", "art": "zusammen"}, {"quelle": "Alte Ordner/Programme", "art": "bleibt"}]'
+      example: '[{"quelle": "Alte Ordner/Versicherung", "ziel": "02 Versicherungen", "art": "zusammen"}, {"quelle": "Alte Ordner/Programme", "art": "bleibt"}, {"quelle": "Scans", "art": "je_datei", "dateien": {"Scans/Brief.pdf": "10 Behörden & Dokumente"}}]'
       selector:
         object:
 
@@ -69,6 +74,7 @@ umbau_setzen:
         select:
           options:
             - drive
+            - gemeinsam
             - gmail
     auftraege:
       required: true
@@ -84,6 +90,7 @@ vorschau:
         select:
           options:
             - drive
+            - gemeinsam
             - gmail
     modus:
       selector:
@@ -100,6 +107,7 @@ aufloesen:
         select:
           options:
             - drive
+            - gemeinsam
             - gmail
 
 umbauen:
@@ -110,6 +118,7 @@ umbauen:
         select:
           options:
             - drive
+            - gemeinsam
             - gmail
 
 rueckgaengig:
@@ -136,6 +145,7 @@ abbrechen:
         select:
           options:
             - drive
+            - gemeinsam
             - gmail
 
 daten:
@@ -145,4 +155,44 @@ daten:
         select:
           options:
             - drive
+            - gemeinsam
             - gmail
+
+ablageorte:
+  fields:
+    themen:
+      example: '["versicherungen", "finanzen/konten"]'
+      selector:
+        object:
+    ziel:
+      selector:
+        select:
+          options:
+            - drive
+            - gemeinsam
+    ordner:
+      selector:
+        boolean:
+
+dateien:
+  fields:
+    ziel:
+      required: true
+      selector:
+        select:
+          options:
+            - drive
+            - gemeinsam
+    ordner:
+      example: '["Alte Ordner/Scans"]'
+      selector:
+        object:
+    max:
+      selector:
+        number:
+          min: 1
+          max: 2000
+          mode: box
+    nur_unklar:
+      selector:
+        boolean:

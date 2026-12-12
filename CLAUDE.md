@@ -21,6 +21,21 @@
 ## Aufbau
 
 - Reine Logik ohne Home Assistant (testbar mit `python -m pytest tests`): `ordnung.py` (Kategorien mit Stichwörtern und Domains, Einordnen von Namen, Dateien und Mails, Namensvergleich), `baum.py` (Ordnerbaum), `vorschlag.py` (Vorschlag und Empfehlungen für vorhandene Ordner/Labels), `plan.py` (Drive-Plan auf nachgebildetem Dateisystem: Auflösen mit „so lassen“ und eigenen Zielen, Umbenennen/Verschieben, Duplikate, Namenskonflikte, Umkehren), `plan_mail.py` (Gmail-Plan: Auflösen, Umbenennen/Verschieben per RENAME, Duplikate über Message-ID, Umkehren), `mutf7.py` (IMAP-Namen).
+- Ziele ab 1.8.0: zwei Drive-Bereiche – `drive` (Option `drive_ordner`, meist „Meine Dateien“) und `gemeinsam`
+  (Option `drive_gemeinsam`, leer = aus) – und `gmail`. `const.ist_drive(ziel)`/`art_von(ziel)`: die reine Logik
+  (`ordnung`, `vorschlag`, `plan`) bekommt nur die Art („drive“/„gmail“), der Koordinator den Bereich (`wurzel(ziel)`,
+  `name(ziel)`, `_webdav(ziel)`, `_baum[ziel]`, Stores `bestand_<ziel>`). Verschoben wird nur innerhalb eines Bereichs.
+- Ablageorte (`ablageorte` im Koordinator, Dienst `ablageorte`): die eine Stelle, an der andere peBs-Integrationen
+  nachsehen – Bereiche mit Eingang und Ordner der angelegten Struktur je Thema (`kat` bzw. `kat/unter`, Schlüssel aus
+  `ordnung.py`), vollständige WebDAV-Pfade. Nutzer: peBs Assistent (Einsortieren), Kontoauszüge, Versicherungen,
+  Krankenkassenleistungen, Strom & Wasser (Drive-Ordner) – ändern sich Dienst, Felder, Antwort oder Kategorie-Schlüssel,
+  dort mitziehen. Nach einem Umbau (`umbau`) führt `_struktur_nachziehen` mitgewanderte Struktur-Ordner unter dem neuen
+  Pfad (`lauf["struktur_umzug"]`, `_struktur_zurueck` beim Rückgängigmachen).
+- Feste Ziele einzelner Dateien (Einordnen durch Claude im Chat): Auswahl-Eintrag `dateien` ({Dateipfad: Zielordner},
+  geprüft in `_dateien_pruefen`; fehlt das Feld, bleiben die bisherigen – die Karte schickt es nicht mit). Der Planer
+  (`Planer.feste_dateien`, `_festes_ziel`, `_feste_dateien_raus`) nimmt sie vor der Regel, auch in Ordnern, die als
+  Ganzes wandern; `eigene_ziele` prüft dort auf Duplikate. Dateiliste dazu: Dienst `dateien` (`dateien_liste`, aus
+  `_baum` – nach einem Neustart erst `einlesen`).
 - Unklares in Drive kommt nach `00 Eingang/_Unsortiert/<Ordner>` (`ordnung.UNSORTIERT`, `vorschlag.unklares_pfad`): „00 Eingang“ ist der Import-Ordner von peBs Assistent, und der lässt Ordner mit „_“ vorne liegen. Ändert sich eins davon, im anderen Repo mitziehen.
 - Anbindung: `webdav.py` (PROPFIND, MKCOL, MOVE ohne Überschreiben, Löschen nur leerer Ordner, Prüfsummen), `gmail.py` (imaplib im Executor; Labels, MOVE, Papierkorb).
 - Home-Assistant-Teil: `koordinator.py` (Abläufe im Hintergrund, Läufe mit Protokoll in eigenen Stores, Rückgängig), `__init__.py` (Dienste, Websocket `pebs_ordnerstruktur/daten`, `/abonnieren`, `/lauf`), `config_flow.py`, `button.py`, `sensor.py`, `diagnostics.py`, Karte in `frontend/`.

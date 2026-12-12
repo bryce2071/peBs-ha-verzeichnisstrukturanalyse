@@ -7,6 +7,7 @@
         "data": {
           "webdav_eintrag": "Synology Drive: WebDAV connection",
           "drive_ordner": "Drive folder",
+          "drive_gemeinsam": "Second Drive folder (e.g. shared)",
           "imap_eintrag": "Gmail: IMAP mailbox",
           "nummern": "Number the top folders in Drive",
           "nummern_gmail": "Number the top labels in Gmail"
@@ -14,6 +15,7 @@
         "data_description": {
           "webdav_eintrag": "Connection of the WebDAV integration – its user must be able to read and write the Drive folder.",
           "drive_ordner": "Path in WebDAV. Synology Drive “My Files” is /home/Drive, a team folder sits under its own name.",
+          "drive_gemeinsam": "Optional: another folder with its own structure, e.g. a shared family folder (WebDAV path, e.g. /Family). Empty = only the Drive folder above.",
           "imap_eintrag": "Mailbox of the IMAP integration (Gmail with app password).",
           "nummern": "“01 Finanzen”, “02 Versicherungen” … keeps the folders in a fixed order.",
           "nummern_gmail": "Usually not needed – Gmail sorts labels alphabetically."
@@ -26,7 +28,9 @@
       "webdav_fehler": "The NAS cannot be reached via WebDAV.",
       "drive_fehlt": "This folder does not exist on the NAS (as seen via WebDAV).",
       "imap_zugang": "Mailbox login failed – check the app password of the IMAP integration.",
-      "kein_gmail": "The mailbox is not a Gmail mailbox."
+      "kein_gmail": "The mailbox is not a Gmail mailbox.",
+      "gemeinsam_fehlt": "This second folder does not exist on the NAS (as seen via WebDAV).",
+      "bereiche_ueberschneiden": "The two Drive folders must not be the same or lie inside each other."
     },
     "abort": {
       "single_instance_allowed": "peBs Ordnerstruktur is already set up."
@@ -39,6 +43,7 @@
         "data": {
           "webdav_eintrag": "Synology Drive: WebDAV connection",
           "drive_ordner": "Drive folder",
+          "drive_gemeinsam": "Second Drive folder (e.g. shared)",
           "imap_eintrag": "Gmail: IMAP mailbox",
           "nummern": "Number the top folders in Drive",
           "nummern_gmail": "Number the top labels in Gmail"
@@ -46,6 +51,7 @@
         "data_description": {
           "webdav_eintrag": "Connection of the WebDAV integration – its user must be able to read and write the Drive folder.",
           "drive_ordner": "Path in WebDAV. Synology Drive “My Files” is /home/Drive, a team folder sits under its own name.",
+          "drive_gemeinsam": "Optional: another folder with its own structure, e.g. a shared family folder (WebDAV path, e.g. /Family). Empty = only the Drive folder above.",
           "imap_eintrag": "Mailbox of the IMAP integration (Gmail with app password).",
           "nummern": "“01 Finanzen”, “02 Versicherungen” … keeps the folders in a fixed order.",
           "nummern_gmail": "Usually not needed – Gmail sorts labels alphabetically."
@@ -58,7 +64,9 @@
       "webdav_fehler": "The NAS cannot be reached via WebDAV.",
       "drive_fehlt": "This folder does not exist on the NAS (as seen via WebDAV).",
       "imap_zugang": "Mailbox login failed – check the app password of the IMAP integration.",
-      "kein_gmail": "The mailbox is not a Gmail mailbox."
+      "kein_gmail": "The mailbox is not a Gmail mailbox.",
+      "gemeinsam_fehlt": "This second folder does not exist on the NAS (as seen via WebDAV).",
+      "bereiche_ueberschneiden": "The two Drive folders must not be the same or lie inside each other."
     }
   },
   "entity": {
@@ -82,7 +90,7 @@
       "fields": {
         "ziel": {
           "name": "Target",
-          "description": "drive = Synology Drive, gmail = Gmail."
+          "description": "drive = own Drive folder (My Files), gemeinsam = second Drive folder, gmail = Gmail."
         }
       }
     },
@@ -92,7 +100,7 @@
       "fields": {
         "ziel": {
           "name": "Target",
-          "description": "drive = Synology Drive, gmail = Gmail."
+          "description": "drive = own Drive folder (My Files), gemeinsam = second Drive folder, gmail = Gmail."
         }
       }
     },
@@ -102,7 +110,7 @@
       "fields": {
         "ziel": {
           "name": "Target",
-          "description": "drive = Synology Drive, gmail = Gmail."
+          "description": "drive = own Drive folder (My Files), gemeinsam = second Drive folder, gmail = Gmail."
         },
         "ordner": {
           "name": "Folders",
@@ -116,7 +124,7 @@
       "fields": {
         "ziel": {
           "name": "Target",
-          "description": "drive = Synology Drive, gmail = Gmail."
+          "description": "drive = own Drive folder (My Files), gemeinsam = second Drive folder, gmail = Gmail."
         },
         "ordner": {
           "name": "Folders",
@@ -130,11 +138,11 @@
       "fields": {
         "ziel": {
           "name": "Target",
-          "description": "drive = Synology Drive, gmail = Gmail."
+          "description": "drive = own Drive folder (My Files), gemeinsam = second Drive folder, gmail = Gmail."
         },
         "auswahl": {
           "name": "Selection",
-          "description": "List of entries with quelle, ziel and art (zusammen, unterordner, je_datei or bleibt = leave as is)."
+          "description": "List of entries with quelle, ziel and art (zusammen, unterordner, je_datei or bleibt = leave as is). Drive: dateien (mapping file path → target folder) fixes the target of single files (e.g. from Claude); if missing, previously fixed ones stay, an empty mapping discards them."
         }
       }
     },
@@ -144,7 +152,7 @@
       "fields": {
         "ziel": {
           "name": "Target",
-          "description": "drive = Synology Drive, gmail = Gmail."
+          "description": "drive = own Drive folder (My Files), gemeinsam = second Drive folder, gmail = Gmail."
         },
         "auftraege": {
           "name": "Orders",
@@ -158,7 +166,7 @@
       "fields": {
         "ziel": {
           "name": "Target",
-          "description": "drive = Synology Drive, gmail = Gmail."
+          "description": "drive = own Drive folder (My Files), gemeinsam = second Drive folder, gmail = Gmail."
         },
         "modus": {
           "name": "Mode",
@@ -172,7 +180,7 @@
       "fields": {
         "ziel": {
           "name": "Target",
-          "description": "drive = Synology Drive, gmail = Gmail."
+          "description": "drive = own Drive folder (My Files), gemeinsam = second Drive folder, gmail = Gmail."
         }
       }
     },
@@ -182,7 +190,7 @@
       "fields": {
         "ziel": {
           "name": "Target",
-          "description": "drive = Synology Drive, gmail = Gmail."
+          "description": "drive = own Drive folder (My Files), gemeinsam = second Drive folder, gmail = Gmail."
         }
       }
     },
@@ -212,7 +220,7 @@
       "fields": {
         "ziel": {
           "name": "Target",
-          "description": "drive = Synology Drive, gmail = Gmail."
+          "description": "drive = own Drive folder (My Files), gemeinsam = second Drive folder, gmail = Gmail."
         }
       }
     },
@@ -222,7 +230,47 @@
       "fields": {
         "ziel": {
           "name": "Target",
-          "description": "drive or gmail; empty = both."
+          "description": "drive, gemeinsam or gmail; empty = all."
+        }
+      }
+    },
+    "ablageorte": {
+      "name": "Get storage locations",
+      "description": "For other peBs integrations: Drive areas with inbox and the folders of the created structure per topic (e.g. versicherungen or finanzen/konten) – as paths on the WebDAV server.",
+      "fields": {
+        "themen": {
+          "name": "Topics",
+          "description": "Categories (versicherungen) or subcategories (finanzen/konten); empty = all present."
+        },
+        "ziel": {
+          "name": "Area",
+          "description": "drive or gemeinsam; empty = both."
+        },
+        "ordner": {
+          "name": "All folders",
+          "description": "Also return all folders of the created structures with topic."
+        }
+      }
+    },
+    "dateien": {
+      "name": "List files",
+      "description": "Files of existing folders (as of the last scan) with the rule-based target and an already fixed target – for sorting by Claude in the chat. Changes nothing.",
+      "fields": {
+        "ziel": {
+          "name": "Area",
+          "description": "drive or gemeinsam."
+        },
+        "ordner": {
+          "name": "Folders",
+          "description": "Existing folders (path within the area); \".\" = files directly in the main folder. Empty = \".\"."
+        },
+        "max": {
+          "name": "At most",
+          "description": "At most this many files (up to 2000)."
+        },
+        "nur_unklar": {
+          "name": "Unclear only",
+          "description": "Only files the rules find no target for."
         }
       }
     }

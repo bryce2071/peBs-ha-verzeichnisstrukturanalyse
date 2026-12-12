@@ -39,20 +39,25 @@ from . import plan as plan_drive
 from . import plan_mail
 from .baum import Knoten, blatt, eltern_pfad, liegt_in, tiefe, verbinden
 from .const import (
+    ALLE_ZIELE,
+    CONF_DRIVE_GEMEINSAM,
     CONF_DRIVE_ORDNER,
     CONF_IMAP,
     CONF_NUMMERN,
     CONF_NUMMERN_GMAIL,
     CONF_STICHPROBE,
     CONF_WEBDAV,
+    DATEIEN_MAX,
     DOMAIN,
     DRIVE,
+    GEMEINSAM,
     GMAIL,
     IMAP_DOMAIN,
     KEIN,
     LABEL_STICHPROBE,
     LAEUFE_MAX,
     MAX_LABELS,
+    MEINE_DATEIEN,
     NAME,
     PROTOKOLLE_MAX,
     SIGNAL_NEU,
@@ -62,10 +67,13 @@ from .const import (
     VORSCHAU_GUELTIG_MIN,
     WEBDAV_DOMAIN,
     ZIEL_NAMEN,
+    art_von,
+    ist_drive,
 )
 from .gmail import GmailFehler, GmailKonto
 from .ordnung import (
     AUFFANG,
+    UNSORTIERT,
     JAHR_PRAEFIX,
     KAT,
     QUARANTAENE,
@@ -84,7 +92,9 @@ from .vorschlag import (
     gmail_alle,
     gmail_bestand,
     gmail_vorschlag,
+    struktur_index,
     unklares_pfad,
+    ziel_fuer,
 )
 from .webdav import FehltWebDav, GibtEsSchon, WebDav, WebDavFehler, ZugangFehler
 
@@ -188,8 +198,8 @@ class Ordnerstruktur:
         self.entry = entry
         self.opt: dict[str, Any] = {**STANDARD, **(entry.options or {})}
         self._store: Store[dict[str, Any]] = Store(hass, SPEICHER_VERSION, f"{DOMAIN}.{entry.entry_id}")
-        self.d: dict[str, Any] = {"ziele": {DRIVE: _leer_ziel(), GMAIL: _leer_ziel()}, "laeufe": []}
-        self.bestand: dict[str, dict[str, Any] | None] = {DRIVE: None, GMAIL: None}
+        self.d: dict[str, Any] = {"ziele": {z: _leer_ziel() for z in ALLE_ZIELE}, "laeufe": []}
+        self.bestand: dict[str, dict[str, Any] | None] = {z: None for z in ALLE_ZIELE}
         self.jobs: dict[str, asyncio.Task[Any]] = {}
         self.job: dict[str, dict[str, Any]] = {}
         self.plaene: dict[str, dict[str, Any]] = {}
@@ -220,23 +230,46 @@ class Ordnerstruktur:
         aus = []
         if self._eintrag(WEBDAV_DOMAIN, self.opt.get(CONF_WEBDAV)) is not None:
             aus.append(DRIVE)
+            if self.wurzel(GEMEINSAM):
+                aus.append(GEMEINSAM)
         if self._eintrag(IMAP_DOMAIN, self.opt.get(CONF_IMAP)) is not None:
             aus.append(GMAIL)
         return aus
 
+    def wurzel(self, ziel: str) -> str:
+        """Ordner des Drive-Bereichs auf dem WebDAV-Server („/home/Drive“ = „Meine Dateien“); leer = nicht genutzt."""
+        if ziel == GEMEINSAM:
+            roh = str(self.opt.get(CONF_DRIVE_GEMEINSAM) or "").strip().strip("/")
+            return "/" + roh if roh else ""
+        if ziel == DRIVE:
+            return "/" + (str(self.opt.get(CONF_DRIVE_ORDNER) or MEINE_DATEIEN).strip().strip("/") or "home/Drive")
+        return ""
+
+    def name(self, ziel: str) -> str:
+        """Anzeigename: „Meine Dateien“, der Name des zweiten Ordners (z. B. „Gemeinsame Dateien“) oder „Gmail“."""
+        if not ist_drive(ziel):
+            return ZIEL_NAMEN.get(ziel, ziel)
+        w = self.wurzel(ziel)
+        if w.casefold() == MEINE_DATEIEN.casefold():
+            return "Meine Dateien"
+        return blatt(w) or ZIEL_NAMEN.get(ziel, ziel)
+
     def _konto_titel(self, ziel: str) -> str:
-        e = self._eintrag(WEBDAV_DOMAIN if ziel == DRIVE else IMAP_DOMAIN,
-                          self.opt.get(CONF_WEBDAV if ziel == DRIVE else CONF_IMAP))
+        e = self._eintrag(WEBDAV_DOMAIN if ist_drive(ziel) else IMAP_DOMAIN,
+                          self.opt.get(CONF_WEBDAV if ist_drive(ziel) else CONF_IMAP))
         return str(getattr(e, "title", "") or "")
 
-    def _webdav(self) -> WebDav:
+    def _webdav(self, ziel: str = DRIVE) -> WebDav:
         e = self._eintrag(WEBDAV_DOMAIN, self.opt.get(CONF_WEBDAV))
         if e is None:
             raise ServiceValidationError("Keine WebDAV-Integration gefunden – Synology Drive ist nicht eingerichtet.")
+        wurzel = self.wurzel(ziel)
+        if not wurzel:
+            raise ServiceValidationError(f"Für {self.name(ziel)} ist kein Ordner eingetragen.")
         d = dict(e.data or {})
         session = async_get_clientsession(self.hass, verify_ssl=bool(d.get("verify_ssl", True)))
         return WebDav(session, str(d.get("url") or ""), str(d.get("username") or ""), str(d.get("password") or ""),
-                      str(self.opt.get(CONF_DRIVE_ORDNER) or "/home/Drive"))
+                      wurzel)
 
     def _gmail(self) -> GmailKonto:
         e = self._eintrag(IMAP_DOMAIN, self.opt.get(CONF_IMAP))
@@ -259,7 +292,7 @@ class Ordnerstruktur:
 
     async def async_laden(self) -> None:
         gespeichert = await self._store.async_load() or {}
-        for ziel in (DRIVE, GMAIL):
+        for ziel in ALLE_ZIELE:
             self.d["ziele"][ziel] = {**_leer_ziel(), **((gespeichert.get("ziele") or {}).get(ziel) or {})}
             self.d["ziele"][ziel]["vorschau"] = None  # Pläne leben nur im Speicher
             self.bestand[ziel] = await self._bestand_store(ziel).async_load()
@@ -351,13 +384,14 @@ class Ordnerstruktur:
             zd = self.d["ziele"][ziel]
             ref = self._referenz(ziel)
             ziele[ziel] = {
-                "name": ZIEL_NAMEN[ziel], "konto": self._konto_titel(ziel),
-                "wurzel": self.opt.get(CONF_DRIVE_ORDNER) if ziel == DRIVE else None,
+                "name": self.name(ziel), "art": art_von(ziel),
+                "dienst": "Synology Drive" if ist_drive(ziel) else "Gmail", "konto": self._konto_titel(ziel),
+                "wurzel": self.wurzel(ziel) if ist_drive(ziel) else None,
                 "vorschlag": zd["vorschlag"], "struktur": zd["struktur"], "auswahl": zd["auswahl"],
                 "umbau": zd.get("umbau") or [],
                 "vorschau": zd["vorschau"] if self._vorschau_gueltig(ziel) else None,
                 "fehler": zd["fehler"], "job": self.job.get(ziel), "bestand": self.bestand.get(ziel),
-                "auffang": unklares_pfad(ref, ziel) if ref else None,
+                "auffang": unklares_pfad(ref, art_von(ziel)) if ref else None,
             }
         return {"version": VERSION, "ziele": ziele, "laeufe": self.d["laeufe"][:LAEUFE_MAX], "jetzt": _iso()}
 
@@ -400,6 +434,186 @@ class Ordnerstruktur:
             return {"version": d["version"], "ziel": ziel, **(d["ziele"].get(ziel) or {}),
                     "laeufe": [lauf for lauf in d["laeufe"] if lauf.get("ziel") == ziel][:20]}
         return d
+
+    # ------------------------------------------------------------------ Ablageorte (für andere peBs-Integrationen)
+
+    def _thema(self, e: dict[str, Any]) -> str | None:
+        if not e.get("kat"):
+            return None
+        return f"{e['kat']}/{e['unter']}" if e.get("unter") else str(e["kat"])
+
+    def ablageorte(self, themen: list[str] | None = None, ziel: str | None = None,
+                   mit_ordnern: bool = False) -> dict[str, Any]:
+        """Wo was liegt – die eine Stelle, an der andere peBs-Integrationen nachsehen statt eigener Pfade:
+
+        bereiche  je Drive-Bereich: Name, Ordner auf dem WebDAV-Server, gemeinsam ja/nein, Eingang („00 Eingang“),
+                  Ordner für Unklares, ob schon eine Struktur angelegt ist
+        themen    je Thema – Kategorie („versicherungen“) oder Unterkategorie („finanzen/konten“) – die Ordner der
+                  angelegten Struktur in allen Bereichen; fehlt der Unterordner, steht der Hauptordner da („ersatz“)
+        ordner    (mit_ordnern) alle Ordner der angelegten Strukturen mit Thema – z. B. für das Einsortieren
+
+        Pfade sind vollständige Pfade auf dem WebDAV-Server (wie in den Einstellungen der anderen Integrationen).
+        „vorhanden“ beruht auf dem letzten Einlesen (None = noch nie eingelesen)."""
+        bereiche: list[dict[str, Any]] = []
+        alle_ordner: list[dict[str, Any]] = []
+        for z in self.ziele:
+            if not ist_drive(z) or (ziel and z != ziel):
+                continue
+            wurzel = self.wurzel(z)
+            struktur = [e for e in ((self.d["ziele"][z].get("struktur") or {}).get("ordner") or []) if e.get("wahl", True)]
+            bestand = self.bestand.get(z) or {}
+            vorhanden = {o["pfad"].casefold() for o in bestand.get("alle") or []} if bestand.get("alle") else None
+            idx = struktur_index(struktur)
+            eingang = idx.get((AUFFANG, None))
+            bereiche.append({
+                "ziel": z, "name": self.name(z), "wurzel": wurzel, "gemeinsam": z == GEMEINSAM,
+                "struktur": bool(struktur), "angelegt": (self.d["ziele"][z].get("struktur") or {}).get("angelegt"),
+                "eingang": _absolut(wurzel, eingang) if eingang else None,
+                "unsortiert": _absolut(wurzel, verbinden(eingang, UNSORTIERT)) if eingang else None,
+                "eingelesen": bestand.get("stand"),
+            })
+            for e in struktur:
+                alle_ordner.append({
+                    "ziel": z, "bereich": self.name(z), "pfad": _absolut(wurzel, e["pfad"]), "rel": e["pfad"],
+                    "thema": self._thema(e), "kat": e.get("kat"), "unter": e.get("unter"),
+                    "name": _thema_name(e.get("kat"), e.get("unter")),
+                    "vorhanden": (e["pfad"].casefold() in vorhanden) if vorhanden is not None else None,
+                })
+        gefragt = [str(t).strip().strip("/") for t in (themen or []) if str(t).strip().strip("/")]
+        if not gefragt:
+            gefragt = sorted({o["thema"] for o in alle_ordner if o["thema"]})
+        aus_themen: dict[str, list[dict[str, Any]]] = {}
+        for t in gefragt:
+            kat, _, unter = t.partition("/")
+            aus_themen[t] = []
+            for b in bereiche:  # je Bereich: der passende Ordner, sonst der Hauptordner des Themas
+                im = [o for o in alle_ordner if o["ziel"] == b["ziel"] and o["kat"] == kat]
+                treffer = [o for o in im if (o["unter"] or "") == unter]
+                ersatz = False
+                if not treffer and unter:
+                    treffer, ersatz = [o for o in im if not o["unter"]], True
+                if not treffer and not unter:
+                    treffer = im
+                aus_themen[t] += [{"ziel": o["ziel"], "bereich": o["bereich"], "pfad": o["pfad"], "rel": o["rel"],
+                                   "vorhanden": o["vorhanden"], **({"ersatz": True} if ersatz else {})}
+                                  for o in treffer]
+        aus: dict[str, Any] = {"version": VERSION, "stand": _iso(), "bereiche": bereiche, "themen": aus_themen}
+        if mit_ordnern:
+            aus["ordner"] = alle_ordner
+        return aus
+
+    def dateien_liste(self, ziel: str, ordner: list[str] | None = None, max_dateien: int = 500,
+                      nur_unklar: bool = False) -> dict[str, Any]:
+        """Dateien in vorhandenen Ordnern (Stand des letzten Einlesens) – für das Einordnen durch Claude im Chat:
+        je Datei Pfad, Größe, Änderungszeit, Ziel nach den Regeln („regel“, leer = unklar) und ein schon
+        festgelegtes Ziel („fest“, aus ``dateien`` der Auswahl). „.“ = Dateien direkt im Hauptordner."""
+        ziel = self._ziel(ziel)
+        if not ist_drive(ziel):
+            raise ServiceValidationError("Dateien gibt es nur in Drive-Bereichen.")
+        baum = self._baum.get(ziel)
+        if not isinstance(baum, tuple):
+            raise ServiceValidationError(f"Für {self.name(ziel)} liegt keine Dateiliste vor – bitte zuerst neu "
+                                         "einlesen (Dienst „einlesen“).")
+        wurzel, ein = baum
+        ref = self._referenz(ziel)
+        idx = struktur_index(ref)
+        feste = {str(p).casefold(): z for a in self.d["ziele"][ziel].get("auswahl") or []
+                 for p, z in (a.get("dateien") or {}).items()}
+        grenze = max(1, min(int(max_dateien or 500), DATEIEN_MAX))
+        dateien: list[dict[str, Any]] = []
+        fehlend: list[str] = []
+        gesamt = 0
+        for quelle in ordner or ["."]:
+            quelle = str(quelle or ".").strip().strip("/") or "."
+            k = wurzel if quelle == "." else wurzel.finden(quelle)
+            if k is None:
+                fehlend.append(quelle)
+                continue
+            liste = ([(verbinden(k.pfad, d.name), d) for d in k.dateien.values()] if quelle == "."
+                     else list(k.alle_dateien()))
+            for pfad, d in liste:
+                if any(t.startswith(SYSTEM_PRAEFIXE) or t == QUARANTAENE for t in pfad.split("/")[:-1]):
+                    continue
+                e = ein.get(pfad)
+                regel = ziel_fuer(idx, e.kat, e.unter, e.jahr)[0] if e and e.kat else None
+                if nur_unklar and regel:
+                    continue
+                gesamt += 1
+                if len(dateien) < grenze:
+                    dateien.append({"pfad": pfad, "groesse": d.groesse, "geaendert": d.geaendert, "regel": regel,
+                                    "fest": feste.get(pfad.casefold())})
+        return {"ziel": ziel, "bereich": self.name(ziel), "eingelesen": (self.bestand.get(ziel) or {}).get("stand"),
+                "auffang": unklares_pfad(ref, DRIVE) if ref else None, "dateien": dateien, "gesamt": gesamt,
+                "gekuerzt": gesamt > len(dateien), "fehlend": fehlend}
+
+    def _struktur_nachziehen(self, ziel: str, lauf: dict[str, Any]) -> None:
+        """Nach „Umbenennen oder verschieben“: Ordner der angelegten Struktur, die mitgewandert sind, unter dem neuen
+        Pfad führen – so stimmen die Ablageorte der anderen Integrationen weiter. Geht nur nach dem, was danach
+        wirklich so liegt (Quelle weg, Ziel da); die Änderungen merkt sich der Lauf für „Rückgängig“."""
+        zd = self.d["ziele"][ziel]
+        struktur = (zd.get("struktur") or {}).get("ordner") or []
+        bestand = self.bestand.get(ziel) or {}
+        if not struktur or not bestand.get("alle"):
+            return
+        da = {o["pfad"].casefold() for o in bestand["alle"]}
+        umzug: list[dict[str, Any]] = []
+        for a in lauf.get("auswahl") or []:
+            von, nach = a.get("quelle") or "", a.get("ziel") or ""
+            if not von or not nach or von.casefold() == nach.casefold() and von == nach:
+                continue
+            if nach.casefold() not in da or (von.casefold() in da and von.casefold() != nach.casefold()):
+                continue  # nicht (ganz) geschehen
+            for liste in self._struktur_listen(ziel):
+                pfade = {e["pfad"].casefold() for e in liste}
+                behalten = []
+                for e in liste:
+                    if not liegt_in(e["pfad"], von):
+                        behalten.append(e)
+                        continue
+                    neu = nach + e["pfad"][len(von):]
+                    if neu.casefold() in pfade and neu.casefold() != e["pfad"].casefold():
+                        umzug.append({"liste": liste is struktur, "von": e["pfad"], "nach": neu, "weg": dict(e)})
+                        continue  # zusammengeführt: der Ordner am Ziel steht schon in der Liste
+                    umzug.append({"liste": liste is struktur, "von": e["pfad"], "nach": neu})
+                    e["pfad"] = neu
+                    behalten.append(e)
+                liste[:] = sorted(behalten, key=lambda x: [t.casefold() for t in x["pfad"].split("/")])
+        if umzug:
+            lauf["struktur_umzug"] = umzug
+            self._speichern()
+
+    def _struktur_listen(self, ziel: str) -> list[list[dict[str, Any]]]:
+        """Angelegte Struktur und – wenn angenommen – der Vorschlag dazu (beide zeigen dieselben Ordner)."""
+        zd = self.d["ziele"][ziel]
+        listen = []
+        if (zd.get("struktur") or {}).get("ordner"):
+            listen.append(zd["struktur"]["ordner"])
+        v = zd.get("vorschlag") or {}
+        if v.get("angenommen") and v.get("ordner"):
+            listen.append(v["ordner"])
+        return listen
+
+    def _struktur_zurueck(self, ziel: str, alt: dict[str, Any]) -> None:
+        """„Rückgängig“ eines Umbaus: die mitgewanderten Ordner der Struktur wieder unter ihrem alten Pfad führen."""
+        umzug = alt.get("struktur_umzug") or []
+        if not umzug:
+            return
+        listen = self._struktur_listen(ziel)
+        struktur = listen[0] if listen else []
+        for liste in listen:
+            ist_struktur = liste is struktur
+            for u in reversed([u for u in umzug if bool(u.get("liste")) == ist_struktur]):
+                if u.get("weg"):
+                    if not any(e["pfad"].casefold() == u["von"].casefold() for e in liste):
+                        liste.append(dict(u["weg"]))
+                    continue
+                for e in liste:
+                    if e["pfad"] == u["nach"]:
+                        e["pfad"] = u["von"]
+                        break
+            liste[:] = sorted(liste, key=lambda x: [t.casefold() for t in x["pfad"].split("/")])
+        alt["struktur_umzug"] = []
+        self._speichern()
 
     # ------------------------------------------------------------------ Läufe
 
@@ -475,11 +689,11 @@ class Ordnerstruktur:
 
     def _starten(self, ziel: str, art: str, arbeit: Callable[[], Awaitable[None]]) -> None:
         if ziel not in self.ziele:
-            raise ServiceValidationError(f"{ZIEL_NAMEN.get(ziel, ziel)} ist nicht eingerichtet.")
+            raise ServiceValidationError(f"{self.name(ziel)} ist nicht eingerichtet.")
         laufend = self.jobs.get(ziel)
         if laufend is not None and not laufend.done():
             titel = (self.job.get(ziel) or {}).get("titel") or "ein Ablauf"
-            raise ServiceValidationError(f"Für {ZIEL_NAMEN[ziel]} läuft gerade „{titel}“ – bitte warten oder "
+            raise ServiceValidationError(f"Für {self.name(ziel)} läuft gerade „{titel}“ – bitte warten oder "
                                          "abbrechen.")
         self._abbruch[ziel] = False
         self.job[ziel] = {"art": art, "titel": JOB_TITEL[art], "schritt": "startet …", "fertig": 0, "gesamt": 0,
@@ -524,8 +738,8 @@ class Ordnerstruktur:
     # ------------------------------------------------------------------ Dienste
 
     def _ziel(self, ziel: str) -> str:
-        if ziel not in (DRIVE, GMAIL):
-            raise ServiceValidationError(f"Unbekanntes Ziel „{ziel}“ (drive oder gmail).")
+        if ziel not in ALLE_ZIELE:
+            raise ServiceValidationError(f"Unbekanntes Ziel „{ziel}“ (drive, gemeinsam oder gmail).")
         return ziel
 
     def _referenz(self, ziel: str) -> list[dict[str, Any]]:
@@ -548,7 +762,7 @@ class Ordnerstruktur:
         alt = {e["pfad"].casefold(): e for e in ((self.d["ziele"][ziel].get("vorschlag") or {}).get("ordner") or [])}
         for roh in ordner or []:
             e = {"pfad": roh} if isinstance(roh, str) else dict(roh)
-            pfad = sauberer_pfad(str(e.get("pfad") or ""), ziel)
+            pfad = sauberer_pfad(str(e.get("pfad") or ""), art_von(ziel))
             if not pfad or pfad.split("/")[0] in ("", ".", ".."):
                 continue
             if any(t.startswith(("#", "@", ".")) or t == "_Duplikate" for t in pfad.split("/")):
@@ -559,7 +773,7 @@ class Ordnerstruktur:
             kat, unter = e.get("kat"), e.get("unter")
             if "kat" not in e:
                 vorher = alt.get(pfad.casefold())
-                kat, unter = (vorher.get("kat"), vorher.get("unter")) if vorher else kat_raten(pfad, ziel)
+                kat, unter = (vorher.get("kat"), vorher.get("unter")) if vorher else kat_raten(pfad, art_von(ziel))
             if kat and kat not in KAT:
                 kat, unter = None, None
             eintrag = {"pfad": pfad, "kat": kat, "unter": unter or None, "wahl": bool(e.get("wahl", True)),
@@ -573,7 +787,7 @@ class Ordnerstruktur:
             for i in range(1, len(teile)):
                 p = "/".join(teile[:i])
                 if p.casefold() not in aus:
-                    kat, unter = kat_raten(p, ziel)
+                    kat, unter = kat_raten(p, art_von(ziel))
                     aus[p.casefold()] = {"pfad": p, "kat": kat, "unter": unter, "wahl": pfad["wahl"], "anzahl": 0,
                                          "grund": "", "beispiele": []}
                 elif pfad["wahl"]:
@@ -597,8 +811,8 @@ class Ordnerstruktur:
         return {"ordner": len(liste)}
 
     def _vorhandene_namen(self, ziel: str) -> set[str]:
-        if ziel == DRIVE and isinstance(self._baum.get(DRIVE), tuple):
-            wurzel: Knoten = self._baum[DRIVE][0]
+        if ist_drive(ziel) and isinstance(self._baum.get(ziel), tuple):
+            wurzel: Knoten = self._baum[ziel][0]
             return {k.pfad.casefold() for k in wurzel.alle_ordner()}
         if ziel == GMAIL and isinstance(self._baum.get(GMAIL), tuple):
             return {lab["name"].casefold() for lab in self._baum[GMAIL][0]}
@@ -619,7 +833,7 @@ class Ordnerstruktur:
     @staticmethod
     def _zielpfad(ziel: str, roh: Any, quelle: str) -> str:
         """Selbst eingetragenes Ziel prüfen: bereinigter Pfad ohne System- und Duplikate-Ordner."""
-        pfad = sauberer_pfad(str(roh or ""), ziel)
+        pfad = sauberer_pfad(str(roh or ""), art_von(ziel))
         if not pfad:
             raise ServiceValidationError(f"Für „{quelle}“ fehlt das Ziel.")
         if any(t.startswith(SYSTEM_PRAEFIXE) or t == QUARANTAENE for t in pfad.split("/")):
@@ -643,8 +857,13 @@ class Ordnerstruktur:
 
     async def async_auswahl_setzen(self, ziel: str, auswahl: list[dict[str, Any]]) -> dict[str, Any]:
         """Was aus „Vorhandenes auflösen“ wohin soll: art zusammen, unterordner, je_datei oder bleibt („so lassen“).
-        Das Ziel darf ein Ordner der neuen Struktur oder ein anderer, auch neuer Ordner sein."""
+        Das Ziel darf ein Ordner der neuen Struktur oder ein anderer, auch neuer Ordner sein.
+
+        Drive: ``dateien`` ({Dateipfad: Zielordner}) legt für einzelne Dateien der Quelle das Ziel fest – etwa, wenn
+        Claude im Chat einordnet. Fehlt das Feld, bleiben die bisher festgelegten Dateien der Quelle erhalten (die Karte
+        kennt sie nicht); ``{}`` verwirft sie."""
         ziel = self._ziel(ziel)
+        bisher = {a["quelle"].casefold(): a for a in self.d["ziele"][ziel].get("auswahl") or []}
         sauber: list[dict[str, Any]] = []
         gesehen: set[str] = set()
         for a in auswahl or []:
@@ -663,12 +882,41 @@ class Ordnerstruktur:
                 if quelle != "." and liegt_in(ziel_pfad, quelle):
                     raise ServiceValidationError(f"Das Ziel „{ziel_pfad}“ liegt in „{quelle}“ selbst.")
             gesehen.add(quelle.casefold())
-            sauber.append({"quelle": quelle, "ziel": ziel_pfad, "art": art})
+            eintrag: dict[str, Any] = {"quelle": quelle, "ziel": ziel_pfad, "art": art}
+            if ist_drive(ziel) and art != "bleibt":
+                roh = a.get("dateien") if "dateien" in a else (bisher.get(quelle.casefold()) or {}).get("dateien")
+                dateien = self._dateien_pruefen(ziel, quelle, roh)
+                if dateien:
+                    eintrag["dateien"] = dateien
+            sauber.append(eintrag)
         self.d["ziele"][ziel]["auswahl"] = sauber
         self._plan_verwerfen(ziel, "aufloesen")
         self._speichern()
         self._melden("daten")
-        return {"auswahl": len(_aktiv(sauber)), "bleibt": len(sauber) - len(_aktiv(sauber))}
+        return {"auswahl": len(_aktiv(sauber)), "bleibt": len(sauber) - len(_aktiv(sauber)),
+                "dateien": sum(len(a.get("dateien") or {}) for a in sauber)}
+
+    def _dateien_pruefen(self, ziel: str, quelle: str, roh: Any) -> dict[str, str]:
+        """Festgelegte Ziele einzelner Dateien: Pfad in der Quelle → Zielordner (bereinigt und geprüft)."""
+        if not roh:
+            return {}
+        if not isinstance(roh, dict):
+            raise ServiceValidationError(f"„dateien“ für „{quelle}“: bitte als {{Dateipfad: Zielordner}}.")
+        aus: dict[str, str] = {}
+        for datei, ordner in roh.items():
+            pfad = str(datei or "").strip().strip("/")
+            if not pfad or pfad.endswith("/"):
+                continue
+            if quelle == ".":
+                if "/" in pfad:
+                    raise ServiceValidationError(f"„{pfad}“ liegt nicht direkt im Hauptordner.")
+            elif not liegt_in(pfad, quelle) or pfad.casefold() == quelle.casefold():
+                raise ServiceValidationError(f"„{pfad}“ liegt nicht in „{quelle}“.")
+            zielordner = self._zielpfad(ziel, ordner, pfad)
+            if quelle != "." and liegt_in(zielordner, quelle):
+                raise ServiceValidationError(f"Ziel „{zielordner}“ für „{pfad}“ liegt in „{quelle}“ selbst.")
+            aus[pfad] = zielordner
+        return aus
 
     async def async_umbau_setzen(self, ziel: str, auftraege: list[dict[str, Any]]) -> dict[str, Any]:
         """Aufträge für „Umbenennen oder verschieben“: {quelle, ziel} mit ``ziel`` = neuer vollständiger Pfad.
@@ -735,11 +983,11 @@ class Ordnerstruktur:
 
     async def async_duplikate_loeschen(self, lauf_id: str) -> dict[str, Any]:
         lauf = self._lauf(lauf_id)
-        if lauf.get("ziel") != DRIVE or not lauf.get("quarantaene") or lauf.get("duplikate_geloescht"):
+        if not ist_drive(lauf.get("ziel") or "") or not lauf.get("quarantaene") or lauf.get("duplikate_geloescht"):
             raise ServiceValidationError("Zu diesem Lauf gibt es keinen Duplikate-Ordner (mehr).")
         if not (lauf.get("zahlen") or {}).get("duplikate"):
             raise ServiceValidationError("In diesem Lauf wurden keine Duplikate aussortiert.")
-        self._starten(DRIVE, "duplikate_loeschen", partial(self._duplikate_loeschen, lauf))
+        self._starten(lauf["ziel"], "duplikate_loeschen", partial(self._duplikate_loeschen, lauf))
         return {"gestartet": True}
 
     # ------------------------------------------------------------------ Einlesen und Vorschlag
@@ -747,8 +995,8 @@ class Ordnerstruktur:
     async def _ueberlegen(self, ziel: str, mit_vorschlag: bool) -> None:
         if mit_vorschlag:
             self._lauf_beginnen(ziel, "ueberlegen")
-        if ziel == DRIVE:
-            wurzel, ein = await self._drive_einlesen()
+        if ist_drive(ziel):
+            wurzel, ein = await self._drive_einlesen(ziel)
             if mit_vorschlag:
                 self._fortschritt(ziel, "Struktur überlegen")
                 vorschlag = await self._x(drive_vorschlag, wurzel, ein, bool(self.opt.get(CONF_NUMMERN, True)))
@@ -768,19 +1016,19 @@ class Ordnerstruktur:
         await self._bestand_neu(ziel)
         if mit_vorschlag:
             neu = sum(1 for e in vorschlag if not e.get("vorhanden"))
-            eins, viele = ("Ordner", "Ordner") if ziel == DRIVE else ("Label", "Labels")
+            eins, viele = ("Ordner", "Ordner") if ist_drive(ziel) else ("Label", "Labels")
             await self._lauf_beenden(ziel, f"{_mz(len(vorschlag), eins, viele)} vorgeschlagen ({neu} neu) · {menge}",
                                      {"vorgeschlagen": len(vorschlag), "neu": neu})
 
-    async def _drive_einlesen(self) -> tuple[Knoten, dict[str, Any]]:
-        dav = self._webdav()
-        self._fortschritt(DRIVE, "Ordner einlesen")
-        wurzel = await dav.scannen(fortschritt=lambda f, g: self._fortschritt(DRIVE, "Ordner einlesen", f, g),
-                                   pruefen=partial(self._pruefen, DRIVE))
-        self._pruefen(DRIVE)
-        self._fortschritt(DRIVE, "Dateien einordnen")
+    async def _drive_einlesen(self, ziel: str = DRIVE) -> tuple[Knoten, dict[str, Any]]:
+        dav = self._webdav(ziel)
+        self._fortschritt(ziel, "Ordner einlesen")
+        wurzel = await dav.scannen(fortschritt=lambda f, g: self._fortschritt(ziel, "Ordner einlesen", f, g),
+                                   pruefen=partial(self._pruefen, ziel))
+        self._pruefen(ziel)
+        self._fortschritt(ziel, "Dateien einordnen")
         ein = await self._x(dateien_einordnen, wurzel)
-        self._baum[DRIVE] = (wurzel, ein)
+        self._baum[ziel] = (wurzel, ein)
         return wurzel, ein
 
     async def _gmail_einlesen(self, mit_stichprobe: bool) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
@@ -813,10 +1061,12 @@ class Ordnerstruktur:
         self._baum[GMAIL] = (labels, proben)
         return labels, [{"von": m["von"], "betreff": m["betreff"], "abmelde": m["abmelde"]} for m in stichprobe]
 
-    def _genutzt(self) -> dict[str, list[str]]:
-        """Pfade im Drive-Ordner, die andere Integrationen in ihren Einstellungen nennen."""
-        wurzel = "/" + str(self.opt.get(CONF_DRIVE_ORDNER) or "").strip("/")
+    def _genutzt(self, ziel: str = DRIVE) -> dict[str, list[str]]:
+        """Pfade im Drive-Bereich, die andere Integrationen in ihren Einstellungen nennen."""
+        wurzel = self.wurzel(ziel)
         aus: dict[str, set[str]] = defaultdict(set)
+        if not wurzel:
+            return {}
         for e in self.hass.config_entries.async_entries():
             if e.domain == DOMAIN:
                 continue
@@ -834,12 +1084,12 @@ class Ordnerstruktur:
         baum = self._baum.get(ziel)
         if not isinstance(baum, tuple):
             return
-        if ziel == DRIVE:
+        if ist_drive(ziel):
             wurzel, ein = baum
-            liste = await self._x(drive_bestand, wurzel, ein, ref, self._genutzt())
+            liste = await self._x(drive_bestand, wurzel, ein, ref, self._genutzt(ziel))
             alle = await self._x(drive_alle, wurzel, ref)
-            self.bestand[DRIVE] = {"stand": _iso(), "ordner": liste, "alle": alle, "dateien": wurzel.anzahl_dateien(),
-                                   "ordner_gesamt": sum(1 for _ in wurzel.alle_ordner())}
+            self.bestand[ziel] = {"stand": _iso(), "ordner": liste, "alle": alle, "dateien": wurzel.anzahl_dateien(),
+                                  "ordner_gesamt": sum(1 for _ in wurzel.alle_ordner())}
         else:
             labels, proben = baum
             liste = await self._x(gmail_bestand, labels, proben, ref)
@@ -862,8 +1112,8 @@ class Ordnerstruktur:
         protokoll = self._protokoll[ziel]
         pfade = [e["pfad"] for e in sorted(liste, key=lambda e: tiefe(e["pfad"])) if e["wahl"]]
         lauf["struktur_vorher"] = self.d["ziele"][ziel].get("struktur")
-        if ziel == DRIVE:
-            dav = self._webdav()
+        if ist_drive(ziel):
+            dav = self._webdav(ziel)
             for i, p in enumerate(pfade):
                 self._pruefen(ziel)
                 eintrag: dict[str, Any] = {"op": "ordner", "pfad": p, "ok": False}
@@ -876,8 +1126,8 @@ class Ordnerstruktur:
                     eintrag["fehler"] = str(err)
                 protokoll.append(eintrag)
                 self._fortschritt(ziel, "Ordner anlegen", i + 1, len(pfade))
-            if isinstance(self._baum.get(DRIVE), tuple):
-                wurzel = self._baum[DRIVE][0]
+            if isinstance(self._baum.get(ziel), tuple):
+                wurzel = self._baum[ziel][0]
                 for e in protokoll:
                     if e["ok"]:
                         wurzel.ordner_anlegen(e["pfad"])
@@ -913,7 +1163,7 @@ class Ordnerstruktur:
             self.d["ziele"][ziel]["vorschlag"] = {**vorschlag, "ordner": liste, "angenommen": _iso()}
         neu = sum(1 for e in ok if e.get("neu"))
         await self._bestand_neu(ziel)
-        eins, viele = ("Ordner", "Ordner") if ziel == DRIVE else ("Label", "Labels")
+        eins, viele = ("Ordner", "Ordner") if ist_drive(ziel) else ("Label", "Labels")
         text = f"{_mz(neu, eins, viele)} angelegt" + (f", {len(ok) - neu} gab es schon" if len(ok) > neu else "")
         await self._lauf_beenden(ziel, text,
                                  {"angelegt": neu, "vorhanden": len(ok) - neu}, rueckgaengig=True)
@@ -926,12 +1176,12 @@ class Ordnerstruktur:
         struktur = list((zd.get("struktur") or {}).get("ordner") or [])
         zeit = _jetzt()
         if modus == "umbau":
-            if ziel == DRIVE:
-                plan = await self._drive_umbau_vorschau(liste, zeit)
+            if ist_drive(ziel):
+                plan = await self._drive_umbau_vorschau(ziel, liste, zeit)
             else:
                 plan = await self._gmail_umbau_vorschau(liste)
-        elif ziel == DRIVE:
-            plan = await self._drive_vorschau(liste, struktur, zeit)
+        elif ist_drive(ziel):
+            plan = await self._drive_vorschau(ziel, liste, struktur, zeit)
         else:
             plan = await self._gmail_vorschau(liste, struktur)
         plan["erstellt"] = _iso(zeit)
@@ -960,13 +1210,13 @@ class Ordnerstruktur:
                             ).isoformat(timespec="seconds") if plan.get("erstellt") else None,
         }
 
-    async def _pruefsummen(self, kandidaten: list[str], quellen: dict[str, Any], ziele: dict[str, Any]
+    async def _pruefsummen(self, ziel: str, kandidaten: list[str], quellen: dict[str, Any], ziele: dict[str, Any]
                            ) -> tuple[dict[str, str], list[str]]:
-        dav = self._webdav()
+        dav = self._webdav(ziel)
         pruefsummen: dict[str, str] = {}
         hinweise: list[str] = []
         for i, pfad in enumerate(kandidaten):
-            self._pruefen(DRIVE)
+            self._pruefen(ziel)
             d = quellen.get(pfad) or ziele.get(pfad)
             try:
                 pruefsummen[pfad] = await dav.pruefsumme(pfad, d.groesse if d else 0)
@@ -974,11 +1224,11 @@ class Ordnerstruktur:
                 raise
             except WebDavFehler as err:
                 hinweise.append(f"„{pfad}“ nicht geprüft: {err}")
-            self._fortschritt(DRIVE, "Duplikate prüfen", i + 1, len(kandidaten))
+            self._fortschritt(ziel, "Duplikate prüfen", i + 1, len(kandidaten))
         return pruefsummen, hinweise
 
-    def _genutzt_hinweise(self, plan: dict[str, Any], quellen: list[str]) -> None:
-        genutzt = self._genutzt()
+    def _genutzt_hinweise(self, ziel: str, plan: dict[str, Any], quellen: list[str]) -> None:
+        genutzt = self._genutzt(ziel)
         for quelle in quellen:
             nutzer = sorted({n for p, ns in genutzt.items() for n in ns
                              if liegt_in(p, quelle) or (quelle != "." and liegt_in(quelle, p))})
@@ -986,31 +1236,32 @@ class Ordnerstruktur:
                 plan["hinweise"].insert(0, f"Achtung: „{quelle}“ wird von {', '.join(nutzer)} genutzt – dort "
                                            "danach den neuen Ordner eintragen.")
 
-    async def _drive_vorschau(self, auswahl: list[dict[str, Any]], struktur: list[dict[str, Any]],
+    async def _drive_vorschau(self, ziel: str, auswahl: list[dict[str, Any]], struktur: list[dict[str, Any]],
                               zeit: datetime) -> dict[str, Any]:
-        wurzel, ein = await self._drive_einlesen()
+        wurzel, ein = await self._drive_einlesen(ziel)
         quellen = plan_drive.quellen_dateien(wurzel, auswahl)
         ziele = plan_drive.ziel_dateien(wurzel, struktur, plan_drive.eigene_ziele(auswahl))
         kandidaten = plan_drive.pruefkandidaten(quellen, ziele)
-        pruefsummen, hinweise = await self._pruefsummen(kandidaten, quellen, ziele)
-        self._fortschritt(DRIVE, "Plan berechnen")
+        pruefsummen, hinweise = await self._pruefsummen(ziel, kandidaten, quellen, ziele)
+        self._fortschritt(ziel, "Plan berechnen")
         plan = await self._x(plan_drive.planen, wurzel, struktur, ein, auswahl, pruefsummen,
                              zeit.strftime("%Y-%m-%d %H%M"))
         plan["hinweise"] = hinweise[:20] + plan["hinweise"]
         plan["geprueft"] = len(pruefsummen)
-        self._genutzt_hinweise(plan, [a["quelle"] for a in _aktiv(auswahl)])
+        self._genutzt_hinweise(ziel, plan, [a["quelle"] for a in _aktiv(auswahl)])
         return plan
 
-    async def _drive_umbau_vorschau(self, auftraege: list[dict[str, Any]], zeit: datetime) -> dict[str, Any]:
-        wurzel, _ein = await self._drive_einlesen()
+    async def _drive_umbau_vorschau(self, ziel: str, auftraege: list[dict[str, Any]], zeit: datetime
+                                    ) -> dict[str, Any]:
+        wurzel, _ein = await self._drive_einlesen(ziel)
         quellen, ziele = plan_drive.umbau_dateien(wurzel, auftraege)
         kandidaten = plan_drive.pruefkandidaten(quellen, {p: d for p, d in ziele.items() if p not in quellen})
-        pruefsummen, hinweise = await self._pruefsummen(kandidaten, quellen, ziele)
-        self._fortschritt(DRIVE, "Plan berechnen")
+        pruefsummen, hinweise = await self._pruefsummen(ziel, kandidaten, quellen, ziele)
+        self._fortschritt(ziel, "Plan berechnen")
         plan = await self._x(plan_drive.umbau_planen, wurzel, auftraege, pruefsummen, zeit.strftime("%Y-%m-%d %H%M"))
         plan["hinweise"] = hinweise[:20] + plan["hinweise"]
         plan["geprueft"] = len(pruefsummen)
-        self._genutzt_hinweise(plan, [a["quelle"] for a in auftraege])
+        self._genutzt_hinweise(ziel, plan, [a["quelle"] for a in auftraege])
         return plan
 
     async def _gmail_vorschau(self, auswahl: list[dict[str, Any]], struktur: list[dict[str, Any]]) -> dict[str, Any]:
@@ -1070,9 +1321,9 @@ class Ordnerstruktur:
         plan = self.plaene.pop(ziel)
         lauf = self._lauf_beginnen(ziel, art)
         lauf["auswahl"] = [{"quelle": q["quelle"], "ziel": q["ziel"], "art": q["art"]} for q in plan["quellen"]]
-        if ziel == DRIVE:
+        if ist_drive(ziel):
             lauf["quarantaene"] = plan.get("quarantaene")
-            protokoll = await self._drive_ausfuehren(plan["ops"], lauf)
+            protokoll = await self._drive_ausfuehren(ziel, plan["ops"], lauf)
         else:
             protokoll = await self._gmail_ausfuehren(plan["ops"], lauf)
         zd = self.d["ziele"][ziel]
@@ -1092,12 +1343,14 @@ class Ordnerstruktur:
                                              and e.get("geloescht") and (e.get("pfad") or e.get("label")) in quellen)
         lauf["zahlen"] = zahlen
         await self._nachher_einlesen(ziel)
+        if art == "umbau" and ist_drive(ziel):
+            self._struktur_nachziehen(ziel, lauf)
         await self._lauf_beenden(ziel, self._text(ziel, zahlen, art), zahlen, rueckgaengig=True)
 
     @staticmethod
     def _zahlen(ziel: str, protokoll: list[dict[str, Any]]) -> dict[str, Any]:
         ok = [e for e in protokoll if e.get("ok")]
-        if ziel == DRIVE:
+        if ist_drive(ziel):
             return {
                 "dateien": sum(int(e.get("dateien") or 0) for e in ok if e["op"] == "verschieben"),
                 "ordner_ganz": sum(1 for e in ok if e["op"] == "verschieben" and e.get("ordner")),
@@ -1124,22 +1377,22 @@ class Ordnerstruktur:
     @staticmethod
     def _text(ziel: str, z: dict[str, Any], art: str = "aufloesen") -> str:
         if art == "umbau":
-            eins, viele = ("Ordner", "Ordner") if ziel == DRIVE else ("Label", "Labels")
+            eins, viele = ("Ordner", "Ordner") if ist_drive(ziel) else ("Label", "Labels")
             teile = []
             if z.get("auftraege"):
                 teile.append(f"{_mz(z['auftraege'], eins, viele)} umbenannt bzw. verschoben")
             if z.get("zusammengefuehrt"):
                 teile.append(f"{_mz(z['zusammengefuehrt'], eins, viele)} zusammengeführt")
             if z.get("dateien"):
-                teile.append(_mz(z["dateien"], "Datei", "Dateien") if ziel == DRIVE
+                teile.append(_mz(z["dateien"], "Datei", "Dateien") if ist_drive(ziel)
                              else f"{_mz(z['dateien'], 'Mail', 'Mails')} verschoben")
             if z.get("duplikate"):
-                teile.append(f"{_mz(z['duplikate'], 'Duplikat', 'Duplikate')} aussortiert" if ziel == DRIVE
+                teile.append(f"{_mz(z['duplikate'], 'Duplikat', 'Duplikate')} aussortiert" if ist_drive(ziel)
                              else f"{_mz(z['duplikate'], 'doppelte Mail', 'doppelte Mails')} im Papierkorb")
             if z.get("fehler"):
                 teile.append(f"{z['fehler']} Fehler")
             return " · ".join(teile) or "nichts zu tun"
-        if ziel == DRIVE:
+        if ist_drive(ziel):
             teile = [f"{_mz(z['aufgeloest'], 'Ordner', 'Ordner')} aufgelöst",
                      f"{_mz(z['dateien'], 'Datei', 'Dateien')} verschoben"]
             if z.get("duplikate"):
@@ -1158,19 +1411,20 @@ class Ordnerstruktur:
     async def _nachher_einlesen(self, ziel: str) -> None:
         self._abbruch[ziel] = False
         try:
-            if ziel == DRIVE:
-                await self._drive_einlesen()
+            if ist_drive(ziel):
+                await self._drive_einlesen(ziel)
             else:
                 await self._gmail_einlesen(mit_stichprobe=False)
             await self._bestand_neu(ziel)
         except (WebDavFehler, GmailFehler) as err:
             _LOGGER.warning("%s: Neu einlesen nach dem Lauf fehlgeschlagen: %s", NAME, err)
 
-    async def _drive_ausfuehren(self, ops: list[dict[str, Any]], lauf: dict[str, Any]) -> list[dict[str, Any]]:
-        dav = self._webdav()
-        protokoll = self._protokoll[DRIVE]
+    async def _drive_ausfuehren(self, ziel: str, ops: list[dict[str, Any]], lauf: dict[str, Any]
+                                ) -> list[dict[str, Any]]:
+        dav = self._webdav(ziel)
+        protokoll = self._protokoll[ziel]
         for i, op in enumerate(ops):
-            if self._abbruch.get(DRIVE):
+            if self._abbruch.get(ziel):
                 lauf["status"] = "abgebrochen"
                 break
             e: dict[str, Any] = {**op, "ok": False}
@@ -1205,7 +1459,7 @@ class Ordnerstruktur:
             except WebDavFehler as err:
                 e["fehler"] = str(err)
             protokoll.append(e)
-            self._fortschritt(DRIVE, _schritt_text(op), i + 1, len(ops))
+            self._fortschritt(ziel, _schritt_text(op), i + 1, len(ops))
             if (i + 1) % 50 == 0:
                 await self._protokoll_sichern(lauf, protokoll)
         return protokoll
@@ -1276,9 +1530,9 @@ class Ordnerstruktur:
             protokoll = [e for e in protokoll if e["op"] != "duplikat"]
         lauf = self._lauf_beginnen(ziel, "rueckgaengig")
         lauf["von_lauf"] = alt["id"]
-        if ziel == DRIVE:
+        if ist_drive(ziel):
             ops = plan_drive.umkehren(protokoll)
-            ergebnis = await self._drive_ausfuehren(ops, lauf)
+            ergebnis = await self._drive_ausfuehren(ziel, ops, lauf)
         else:
             ops = plan_mail.umkehren(protokoll)
             ergebnis = await self._gmail_ausfuehren(ops, lauf)
@@ -1289,8 +1543,10 @@ class Ordnerstruktur:
                 self.d["ziele"][ziel]["struktur"] = alt.get("struktur_vorher")
         zahlen = self._zahlen(ziel, ergebnis)
         await self._nachher_einlesen(ziel)
+        if lauf.get("status") != "abgebrochen" and alt["art"] == "umbau" and ist_drive(ziel):
+            self._struktur_zurueck(ziel, alt)
         fehler = zahlen.get("fehler") or 0
-        if ziel == DRIVE:
+        if ist_drive(ziel):
             text = f"„{alt['titel']}“ vom {_kurzzeit(alt['start'])} zurückgedreht · {zahlen['zurueck']} zurück"
         else:
             text = (f"„{alt['titel']}“ vom {_kurzzeit(alt['start'])} zurückgedreht · "
@@ -1300,12 +1556,13 @@ class Ordnerstruktur:
         await self._lauf_beenden(ziel, text, zahlen)
 
     async def _duplikate_loeschen(self, alt: dict[str, Any]) -> None:
-        lauf = self._lauf_beginnen(DRIVE, "duplikate_loeschen")
+        ziel = alt["ziel"]
+        lauf = self._lauf_beginnen(ziel, "duplikate_loeschen")
         lauf["von_lauf"] = alt["id"]
-        dav = self._webdav()
+        dav = self._webdav(ziel)
         ordner = alt["quarantaene"]
         eintrag: dict[str, Any] = {"op": "loeschen", "pfad": ordner, "ok": False}
-        self._fortschritt(DRIVE, f"„{ordner}“ löschen")
+        self._fortschritt(ziel, f"„{ordner}“ löschen")
         try:
             await dav.loeschen(ordner)
             eintrag["ok"] = True
@@ -1314,12 +1571,30 @@ class Ordnerstruktur:
             await dav.leer_loeschen(eltern_pfad(ordner))
         except WebDavFehler as err:
             eintrag["fehler"] = str(err)
-        self._protokoll[DRIVE].append(eintrag)
+        self._protokoll[ziel].append(eintrag)
         z = alt.get("zahlen") or {}
         mb = (z.get("duplikat_bytes") or 0) / 1024 / 1024
-        await self._lauf_beenden(DRIVE, f"„{ordner}“ gelöscht – {z.get('duplikate', 0)} Duplikate, {mb:.1f} MB"
+        await self._lauf_beenden(ziel, f"„{ordner}“ gelöscht – {z.get('duplikate', 0)} Duplikate, {mb:.1f} MB"
                                  if eintrag["ok"] else f"Löschen fehlgeschlagen: {eintrag.get('fehler')}",
                                  {"duplikate": z.get("duplikate", 0)})
+
+
+def _absolut(wurzel: str, rel: str) -> str:
+    """Vollständiger Pfad auf dem WebDAV-Server: „/home/Drive“ + „02 Versicherungen“."""
+    return "/" + "/".join(t for t in (wurzel.strip("/"), rel.strip("/")) if t)
+
+
+def _thema_name(kat: str | None, unter: str | None) -> str | None:
+    """„Finanzen“, „Finanzen › Konten & Karten“, „Steuern › 2024“."""
+    if not kat or kat not in KAT:
+        return None
+    k = KAT[kat]
+    if not unter:
+        return k.name
+    if unter.startswith(JAHR_PRAEFIX):
+        return f"{k.name} › {unter[len(JAHR_PRAEFIX):]}"
+    u = next((x for x in k.unter if x.key == unter), None)
+    return f"{k.name} › {u.name}" if u else k.name
 
 
 def _mz(n: int, eins: str, viele: str) -> str:

@@ -7,6 +7,7 @@
         "data": {
           "webdav_eintrag": "Synology Drive: WebDAV-Verbindung",
           "drive_ordner": "Drive-Ordner",
+          "drive_gemeinsam": "Zweiter Drive-Ordner (z. B. gemeinsam)",
           "imap_eintrag": "Gmail: IMAP-Postfach",
           "nummern": "Hauptordner in Drive nummerieren",
           "nummern_gmail": "Hauptlabels in Gmail nummerieren"
@@ -14,6 +15,7 @@
         "data_description": {
           "webdav_eintrag": "Verbindung der Integration WebDAV zur NAS – ihr Benutzer muss den Drive-Ordner lesen und schreiben dürfen. „nicht verwenden“ schaltet Synology Drive ab.",
           "drive_ordner": "Pfad in WebDAV. „Meine Dateien“ in Synology Drive liegt unter /home/Drive, ein Teamordner direkt unter seinem Namen (z. B. /Dokumente).",
+          "drive_gemeinsam": "Optional: ein weiterer Ordner mit eigener Struktur, z. B. ein gemeinsamer Ordner der Familie (Pfad in WebDAV, z. B. /Familie). Leer = nur der Drive-Ordner oben.",
           "imap_eintrag": "Postfach der Integration IMAP (Gmail mit App-Passwort). „nicht verwenden“ schaltet Gmail ab.",
           "nummern": "„01 Finanzen“, „02 Versicherungen“ … – dann stehen die Ordner überall in derselben Reihenfolge.",
           "nummern_gmail": "Meist nicht nötig – Gmail sortiert Labels alphabetisch."
@@ -26,7 +28,9 @@
       "webdav_fehler": "Die NAS ist über WebDAV nicht erreichbar.",
       "drive_fehlt": "Diesen Ordner gibt es auf der NAS nicht (über WebDAV gesehen).",
       "imap_zugang": "Anmeldung am Postfach fehlgeschlagen – App-Passwort der IMAP-Integration prüfen.",
-      "kein_gmail": "Das Postfach ist kein Gmail-Postfach."
+      "kein_gmail": "Das Postfach ist kein Gmail-Postfach.",
+      "gemeinsam_fehlt": "Diesen zweiten Ordner gibt es auf der NAS nicht (über WebDAV gesehen).",
+      "bereiche_ueberschneiden": "Die beiden Drive-Ordner dürfen nicht gleich sein oder ineinander liegen."
     },
     "abort": {
       "single_instance_allowed": "peBs Ordnerstruktur ist schon eingerichtet."
@@ -39,6 +43,7 @@
         "data": {
           "webdav_eintrag": "Synology Drive: WebDAV-Verbindung",
           "drive_ordner": "Drive-Ordner",
+          "drive_gemeinsam": "Zweiter Drive-Ordner (z. B. gemeinsam)",
           "imap_eintrag": "Gmail: IMAP-Postfach",
           "nummern": "Hauptordner in Drive nummerieren",
           "nummern_gmail": "Hauptlabels in Gmail nummerieren"
@@ -46,6 +51,7 @@
         "data_description": {
           "webdav_eintrag": "Verbindung der Integration WebDAV zur NAS – ihr Benutzer muss den Drive-Ordner lesen und schreiben dürfen. „nicht verwenden“ schaltet Synology Drive ab.",
           "drive_ordner": "Pfad in WebDAV. „Meine Dateien“ in Synology Drive liegt unter /home/Drive, ein Teamordner direkt unter seinem Namen (z. B. /Dokumente).",
+          "drive_gemeinsam": "Optional: ein weiterer Ordner mit eigener Struktur, z. B. ein gemeinsamer Ordner der Familie (Pfad in WebDAV, z. B. /Familie). Leer = nur der Drive-Ordner oben.",
           "imap_eintrag": "Postfach der Integration IMAP (Gmail mit App-Passwort). „nicht verwenden“ schaltet Gmail ab.",
           "nummern": "„01 Finanzen“, „02 Versicherungen“ … – dann stehen die Ordner überall in derselben Reihenfolge.",
           "nummern_gmail": "Meist nicht nötig – Gmail sortiert Labels alphabetisch."
@@ -58,7 +64,9 @@
       "webdav_fehler": "Die NAS ist über WebDAV nicht erreichbar.",
       "drive_fehlt": "Diesen Ordner gibt es auf der NAS nicht (über WebDAV gesehen).",
       "imap_zugang": "Anmeldung am Postfach fehlgeschlagen – App-Passwort der IMAP-Integration prüfen.",
-      "kein_gmail": "Das Postfach ist kein Gmail-Postfach."
+      "kein_gmail": "Das Postfach ist kein Gmail-Postfach.",
+      "gemeinsam_fehlt": "Diesen zweiten Ordner gibt es auf der NAS nicht (über WebDAV gesehen).",
+      "bereiche_ueberschneiden": "Die beiden Drive-Ordner dürfen nicht gleich sein oder ineinander liegen."
     }
   },
   "entity": {
@@ -82,7 +90,7 @@
       "fields": {
         "ziel": {
           "name": "Ziel",
-          "description": "drive = Synology Drive, gmail = Gmail."
+          "description": "drive = eigener Drive-Ordner (Meine Dateien), gemeinsam = zweiter Drive-Ordner, gmail = Gmail."
         }
       }
     },
@@ -92,7 +100,7 @@
       "fields": {
         "ziel": {
           "name": "Ziel",
-          "description": "drive = Synology Drive, gmail = Gmail."
+          "description": "drive = eigener Drive-Ordner (Meine Dateien), gemeinsam = zweiter Drive-Ordner, gmail = Gmail."
         }
       }
     },
@@ -102,7 +110,7 @@
       "fields": {
         "ziel": {
           "name": "Ziel",
-          "description": "drive = Synology Drive, gmail = Gmail."
+          "description": "drive = eigener Drive-Ordner (Meine Dateien), gemeinsam = zweiter Drive-Ordner, gmail = Gmail."
         },
         "ordner": {
           "name": "Ordner",
@@ -116,7 +124,7 @@
       "fields": {
         "ziel": {
           "name": "Ziel",
-          "description": "drive = Synology Drive, gmail = Gmail."
+          "description": "drive = eigener Drive-Ordner (Meine Dateien), gemeinsam = zweiter Drive-Ordner, gmail = Gmail."
         },
         "ordner": {
           "name": "Ordner",
@@ -130,11 +138,11 @@
       "fields": {
         "ziel": {
           "name": "Ziel",
-          "description": "drive = Synology Drive, gmail = Gmail."
+          "description": "drive = eigener Drive-Ordner (Meine Dateien), gemeinsam = zweiter Drive-Ordner, gmail = Gmail."
         },
         "auswahl": {
           "name": "Auswahl",
-          "description": "Liste von Einträgen mit quelle, ziel und art (zusammen, unterordner, je_datei oder bleibt = so lassen)."
+          "description": "Liste von Einträgen mit quelle, ziel und art (zusammen, unterordner, je_datei oder bleibt = so lassen). Drive: dateien (Zuordnung Dateipfad → Zielordner) legt das Ziel einzelner Dateien fest (z. B. von Claude); fehlt es, bleiben die bisher festgelegten, eine leere Zuordnung verwirft sie."
         }
       }
     },
@@ -144,7 +152,7 @@
       "fields": {
         "ziel": {
           "name": "Ziel",
-          "description": "drive = Synology Drive, gmail = Gmail."
+          "description": "drive = eigener Drive-Ordner (Meine Dateien), gemeinsam = zweiter Drive-Ordner, gmail = Gmail."
         },
         "auftraege": {
           "name": "Aufträge",
@@ -158,7 +166,7 @@
       "fields": {
         "ziel": {
           "name": "Ziel",
-          "description": "drive = Synology Drive, gmail = Gmail."
+          "description": "drive = eigener Drive-Ordner (Meine Dateien), gemeinsam = zweiter Drive-Ordner, gmail = Gmail."
         },
         "modus": {
           "name": "Modus",
@@ -172,7 +180,7 @@
       "fields": {
         "ziel": {
           "name": "Ziel",
-          "description": "drive = Synology Drive, gmail = Gmail."
+          "description": "drive = eigener Drive-Ordner (Meine Dateien), gemeinsam = zweiter Drive-Ordner, gmail = Gmail."
         }
       }
     },
@@ -182,7 +190,7 @@
       "fields": {
         "ziel": {
           "name": "Ziel",
-          "description": "drive = Synology Drive, gmail = Gmail."
+          "description": "drive = eigener Drive-Ordner (Meine Dateien), gemeinsam = zweiter Drive-Ordner, gmail = Gmail."
         }
       }
     },
@@ -212,7 +220,7 @@
       "fields": {
         "ziel": {
           "name": "Ziel",
-          "description": "drive = Synology Drive, gmail = Gmail."
+          "description": "drive = eigener Drive-Ordner (Meine Dateien), gemeinsam = zweiter Drive-Ordner, gmail = Gmail."
         }
       }
     },
@@ -222,7 +230,47 @@
       "fields": {
         "ziel": {
           "name": "Ziel",
-          "description": "drive oder gmail; leer = beide."
+          "description": "drive, gemeinsam oder gmail; leer = alle."
+        }
+      }
+    },
+    "ablageorte": {
+      "name": "Ablageorte abrufen",
+      "description": "Für andere peBs-Integrationen: Drive-Bereiche mit Eingang und die Ordner der angelegten Struktur je Thema (z. B. versicherungen oder finanzen/konten) – als Pfade auf dem WebDAV-Server.",
+      "fields": {
+        "themen": {
+          "name": "Themen",
+          "description": "Kategorien (versicherungen) oder Unterkategorien (finanzen/konten); leer = alle vorhandenen."
+        },
+        "ziel": {
+          "name": "Bereich",
+          "description": "drive oder gemeinsam; leer = beide."
+        },
+        "ordner": {
+          "name": "Alle Ordner",
+          "description": "Zusätzlich alle Ordner der angelegten Strukturen mit Thema liefern."
+        }
+      }
+    },
+    "dateien": {
+      "name": "Dateien auflisten",
+      "description": "Dateien vorhandener Ordner (Stand des letzten Einlesens) mit Ziel nach den Regeln und schon festgelegtem Ziel – für das Einordnen durch Claude im Chat. Ändert nichts.",
+      "fields": {
+        "ziel": {
+          "name": "Bereich",
+          "description": "drive oder gemeinsam."
+        },
+        "ordner": {
+          "name": "Ordner",
+          "description": "Vorhandene Ordner (Pfad im Bereich); „.“ = Dateien direkt im Hauptordner. Leer = „.“."
+        },
+        "max": {
+          "name": "Höchstens",
+          "description": "So viele Dateien höchstens (bis 2000)."
+        },
+        "nur_unklar": {
+          "name": "Nur unklare",
+          "description": "Nur Dateien, für die die Regeln kein Ziel finden."
         }
       }
     }

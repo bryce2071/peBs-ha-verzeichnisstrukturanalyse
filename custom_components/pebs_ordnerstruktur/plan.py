@@ -5,7 +5,8 @@ Reine Logik ohne Home Assistant. Zwei Arten von Plänen:
     planen()        vorhandene Ordner in die neue Struktur auflösen („Vorhandenes auflösen“) – je Ordner
                     zusammen, unterordner, je_datei oder bleibt („so lassen“: der Ordner bleibt, wie und wo er ist,
                     auch wenn ein Oberordner aufgelöst wird); das Ziel darf auch ein neuer Ordner außerhalb der
-                    Struktur sein
+                    Struktur sein. Einzelne Dateien können ein festes Ziel haben (``dateien`` je Quelle, z. B. von
+                    Claude im Chat eingeordnet) – das gilt vor der Regel und auch, wenn ihr Ordner als Ganzes wandert
     umbau_planen()  einzelne Ordner umbenennen oder verschieben („Umbenennen oder verschieben“) – unabhängig von der
                     Struktur; gibt es das Ziel schon, wird zusammengeführt
 
@@ -240,6 +241,7 @@ class Planer:
         self._quelle: dict[str, Any] | None = None
         self.quellen: list[dict[str, Any]] = []
         self.fest: set[str] = set()  # feste Ordner („so lassen“) unterhalb der Quelle, die gerade aufgelöst wird
+        self.feste_dateien: dict[str, str] = {}  # Datei (casefold) → festes Ziel aus ``dateien`` der Auswahl
 
     # -------------------------------------------------- Grundschritte
 
@@ -337,7 +339,8 @@ class Planer:
         self._ordner_sicherstellen(ziel)
         ziel = self.fs.echter_pfad(ziel)
         for d in k.dateien.values():
-            self._datei(verbinden(k.pfad, d.name), d, ziel)
+            pfad = verbinden(k.pfad, d.name)
+            self._datei(pfad, d, self._festes_ziel(pfad) or ziel)
         for kind in k.ordner.values():
             if ist_system(kind.name) or not self.fs.gibt(kind.pfad) or self._ist_fest(kind.pfad):
                 continue
@@ -350,6 +353,7 @@ class Planer:
         if self._hat_feste(k.pfad):
             self._ohne_feste(k, ziel)
             return
+        self._feste_dateien_raus(k)
         self._duplikate_raus(k)
         dateien, bytes_ = self.fs.zaehlen(k.pfad)
         if dateien == 0:
@@ -373,6 +377,18 @@ class Planer:
         self._zusammenfuehren(k, self.fs.echter_pfad(ziel))
         self._aufraeumen(k.pfad)
 
+    def _festes_ziel(self, pfad: str) -> str | None:
+        return self.feste_dateien.get(pfad.casefold()) if self.feste_dateien else None
+
+    def _feste_dateien_raus(self, k: Knoten) -> None:
+        """Dateien mit festem Ziel vorab an ihren Platz – der Rest des Ordners kann danach als Ganzes wandern."""
+        if not self.feste_dateien:
+            return
+        for pfad, d in list(_sichtbare_dateien(k)):
+            z = self._festes_ziel(pfad)
+            if z and self.fs.gibt(pfad) and not self._ist_fest(pfad):
+                self._datei(pfad, d, z)
+
     def _innerhalb(self, kandidat: str | None, ziel: str) -> bool:
         """Liegt ``kandidat`` (Ordner der Struktur) unterhalb von ``ziel``? Dann darf er Inhalte verfeinert aufnehmen."""
         return bool(kandidat) and kandidat.casefold() != ziel.casefold() and liegt_in(kandidat, ziel)
@@ -390,6 +406,10 @@ class Planer:
         self._ordner_sicherstellen(ziel)
         for d in k.dateien.values():
             pfad = verbinden(k.pfad, d.name)
+            fest = self._festes_ziel(pfad)
+            if fest:
+                self._datei(pfad, d, fest)
+                continue
             e = self.ein.get(pfad)
             fein, _u = ziel_fuer(self.idx, e.kat, e.unter, e.jahr) if e and e.kat else (None, None)
             self._datei(pfad, d, fein if self._innerhalb(fein, ziel) else ziel)
@@ -412,6 +432,10 @@ class Planer:
             return
         for d in k.dateien.values():
             pfad = verbinden(k.pfad, d.name)
+            fest = self._festes_ziel(pfad)
+            if fest:
+                self._datei(pfad, d, fest)
+                continue
             e = self.ein.get(pfad)
             ziel, _u = ziel_fuer(self.idx, e.kat, e.unter, e.jahr) if e and e.kat else (None, None)
             self._datei(pfad, d, ziel or auffang)
@@ -436,6 +460,7 @@ class Planer:
         top = self.top
         alle_festen = feste_ordner(auswahl)
         aktiv = [a for a in auswahl if a.get("art") != "bleibt"]
+        self.feste_dateien = {str(p).casefold(): z for a in aktiv for p, z in (a.get("dateien") or {}).items() if z}
         reihe = sorted(aktiv, key=lambda a: (-tiefe(a["quelle"]) if a["quelle"] != WURZEL_DATEIEN else 99,
                                              a["quelle"].casefold()))
         for a in reihe:
@@ -608,8 +633,11 @@ class Planer:
 
 
 def eigene_ziele(auswahl: list[dict[str, Any]]) -> list[str]:
-    """Ziele der Auswahl (auch selbst gewählte außerhalb der Struktur) – dort wird auf Duplikate geprüft."""
-    return sorted({a["ziel"] for a in auswahl if a.get("ziel") and a.get("art") in ("zusammen", "unterordner")})
+    """Ziele der Auswahl (auch selbst gewählte außerhalb der Struktur und feste Ziele einzelner Dateien) – dort wird
+    auf Duplikate geprüft."""
+    ziele = {a["ziel"] for a in auswahl if a.get("ziel") and a.get("art") in ("zusammen", "unterordner")}
+    ziele |= {z for a in auswahl if a.get("art") != "bleibt" for z in (a.get("dateien") or {}).values() if z}
+    return sorted(ziele)
 
 
 def planen(wurzel: Knoten, struktur: list[dict[str, Any]], einordnungen: dict[str, Einordnung],

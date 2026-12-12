@@ -1,5 +1,5 @@
-"""Einrichtung und Optionen: welche WebDAV-Verbindung (Synology Drive) und welcher Drive-Ordner, welches IMAP-Postfach
-(Gmail) – beides wird beim Speichern kurz ausprobiert."""
+"""Einrichtung und Optionen: welche WebDAV-Verbindung (Synology Drive), welcher Drive-Ordner und optional ein zweiter
+(z. B. gemeinsamer) Ordner, welches IMAP-Postfach (Gmail) – alles wird beim Speichern kurz ausprobiert."""
 
 from __future__ import annotations
 
@@ -12,6 +12,7 @@ from homeassistant.helpers import selector
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .const import (
+    CONF_DRIVE_GEMEINSAM,
     CONF_DRIVE_ORDNER,
     CONF_IMAP,
     CONF_NUMMERN,
@@ -27,7 +28,7 @@ from .const import (
 from .gmail import GmailFehler, GmailKonto
 from .webdav import FehltWebDav, WebDav, WebDavFehler, ZugangFehler
 
-FELDER = (CONF_WEBDAV, CONF_DRIVE_ORDNER, CONF_IMAP, CONF_NUMMERN, CONF_NUMMERN_GMAIL)
+FELDER = (CONF_WEBDAV, CONF_DRIVE_ORDNER, CONF_DRIVE_GEMEINSAM, CONF_IMAP, CONF_NUMMERN, CONF_NUMMERN_GMAIL)
 
 
 def _eintraege(hass: HomeAssistant, domain: str) -> list[selector.SelectOptionDict]:
@@ -70,6 +71,9 @@ def _bereinigen(eingabe: dict[str, Any]) -> dict[str, Any]:
             aus[f] = bool(wert)
         elif f == CONF_DRIVE_ORDNER:
             aus[f] = "/" + str(wert or STANDARD[f]).strip().strip("/")
+        elif f == CONF_DRIVE_GEMEINSAM:
+            roh = str(wert or "").strip().strip("/")
+            aus[f] = "/" + roh if roh else ""
         else:
             aus[f] = str(wert or "")
     return aus
@@ -84,16 +88,28 @@ async def pruefen(hass: HomeAssistant, daten: dict[str, Any]) -> dict[str, str]:
         return {"base": "keine_quelle"}
     if webdav is not None:
         d = dict(webdav.data or {})
-        dav = WebDav(async_get_clientsession(hass, verify_ssl=bool(d.get("verify_ssl", True))), str(d.get("url") or ""),
-                     str(d.get("username") or ""), str(d.get("password") or ""), daten[CONF_DRIVE_ORDNER])
+        sitzung = async_get_clientsession(hass, verify_ssl=bool(d.get("verify_ssl", True)))
+        zugang = (str(d.get("url") or ""), str(d.get("username") or ""), str(d.get("password") or ""))
         try:
-            await dav.erreichbar()
+            await WebDav(sitzung, *zugang, daten[CONF_DRIVE_ORDNER]).erreichbar()
         except ZugangFehler:
             fehler[CONF_WEBDAV] = "webdav_zugang"
         except FehltWebDav:
             fehler[CONF_DRIVE_ORDNER] = "drive_fehlt"
         except WebDavFehler:
             fehler[CONF_WEBDAV] = "webdav_fehler"
+        zweiter = daten.get(CONF_DRIVE_GEMEINSAM) or ""
+        if zweiter and not fehler:
+            a, b = daten[CONF_DRIVE_ORDNER].casefold().rstrip("/"), zweiter.casefold().rstrip("/")
+            if a == b or a.startswith(b + "/") or b.startswith(a + "/"):
+                fehler[CONF_DRIVE_GEMEINSAM] = "bereiche_ueberschneiden"
+            else:
+                try:
+                    await WebDav(sitzung, *zugang, zweiter).erreichbar()
+                except FehltWebDav:
+                    fehler[CONF_DRIVE_GEMEINSAM] = "gemeinsam_fehlt"
+                except WebDavFehler:
+                    fehler[CONF_DRIVE_GEMEINSAM] = "gemeinsam_fehlt"
     if imap is not None:
         d = dict(imap.data or {})
         konto = GmailKonto(str(d.get("server") or "imap.gmail.com"), int(d.get("port") or 993),

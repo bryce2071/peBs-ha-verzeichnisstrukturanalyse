@@ -5,9 +5,15 @@ Labelstruktur überlegt, sie nach deinem OK anlegt und alte Ordner bzw. Labels d
 aussortiert. Getrennt davon lassen sich einzelne Ordner bzw. Labels umbenennen oder verschieben. Jeder Lauf steht in
 einer Liste und lässt sich rückgängig machen.
 
+Für Drive gibt es **zwei Bereiche**: den eigenen Drive-Ordner („Meine Dateien“) und optional einen zweiten Ordner,
+zum Beispiel einen gemeinsamen Ordner der Familie – jeder mit eigener Struktur, eigener Auswahl und eigenen Läufen.
+Außerdem ist die Integration die **zentrale Stelle für Ablageorte**: Andere peBs-Integrationen fragen hier nach, wo
+der Eingang und die Ordner zu ihrem Thema liegen.
+
 ## So läuft es ab
 
-Für Drive und Gmail gibt es je einen Knopf **„Struktur neu überlegen“**. Die Karte hat je Ziel drei getrennte Punkte:
+Für jeden Drive-Bereich und für Gmail gibt es je einen Knopf **„Struktur neu überlegen“**. Die Karte hat je Ziel einen
+Reiter mit drei getrennten Punkten:
 
 1. **Neue Struktur**: Die Integration liest alle Ordner und Dateinamen (Gmail: alle Labels und eine Stichprobe der
    Mails) und schlägt eine Struktur vor, etwa `00 Eingang`, `01 Finanzen/Konten & Karten`, `02 Versicherungen` oder
@@ -38,6 +44,14 @@ Für Drive und Gmail gibt es je einen Knopf **„Struktur neu überlegen“**. D
 Im Reiter **„Läufe“** steht jeder Lauf mit Ergebnis und Protokoll. Dort gibt es **„Rückgängig machen“** und für
 Drive **„Duplikate endgültig löschen“**.
 
+### Einordnen durch Claude (im Chat)
+
+Statt nach den Regeln kann Claude im Chat einordnen: Es liest Ordner und Dateinamen über die Dienste `daten` und
+`dateien`, setzt mit `auswahl_setzen` je Ordner Art und Ziel und legt für einzelne Dateien ein **festes Ziel** fest
+(Feld `dateien`, `{Dateipfad: Zielordner}`). Feste Ziele gelten vor der Regel – auch für Dateien in einem Ordner, der
+sonst als Ganzes wandert. In der Karte steht dann „… mit festem Ziel“; „Feste Ziele verwerfen“ nimmt sie heraus.
+Ausgeführt wird erst nach deiner geprüften Vorschau.
+
 ## Wie „überlegt“ wird
 
 Die Integration überlegt ohne KI-Dienst und ohne Kosten, direkt in Home Assistant. Grundlage ist ein Ordnungsschema
@@ -49,6 +63,22 @@ Persönliches dazu.
 Hauptordner für jeden Haushalt schlägt die Integration immer vor. Unterordner und weitere Bereiche kommen nur dazu,
 wenn dein Bestand dafür spricht. Statt des eigenen Vorschlags lässt sich auch eine eigene Liste setzen, zum Beispiel
 eine von Claude überarbeitete, über den Dienst `pebs_ordnerstruktur.vorschlag_setzen`.
+
+## Ablageorte für andere Integrationen
+
+Der Dienst `pebs_ordnerstruktur.ablageorte` (Antwort, ändert nichts) liefert:
+
+- `bereiche`: je Drive-Bereich `ziel` (`drive` oder `gemeinsam`), `name`, `wurzel` (Pfad auf dem WebDAV-Server),
+  `gemeinsam`, `struktur` (schon angelegt?), `eingang` („00 Eingang“) und `unsortiert` („00 Eingang/_Unsortiert“).
+- `themen`: je gefragtem Thema die Ordner der angelegten Struktur in allen Bereichen als vollständige WebDAV-Pfade.
+  Ein Thema ist eine Kategorie (`versicherungen`, `finanzen`, `steuern`, `haus`, `gesundheit` …) oder eine
+  Unterkategorie (`finanzen/konten`, `vertraege/energie`, `haus/nebenkosten`, `gesundheit/kasse`, `behoerden/recht`
+  …, Schlüssel wie in `ordnung.py`). Gibt es den Unterordner in einem Bereich nicht, steht dort der Hauptordner mit
+  `ersatz: true`. `vorhanden` beruht auf dem letzten Einlesen.
+- mit `ordner: true` zusätzlich alle Ordner der angelegten Strukturen mit Thema und Namen (z. B. fürs Einsortieren).
+
+Benennt oder verschiebt „Umbenennen oder verschieben“ einen Ordner der Struktur, führt die Integration ihn danach
+unter dem neuen Pfad (und nach „Rückgängig“ wieder unter dem alten) – die Ablageorte stimmen so weiter.
 
 ## Sicherheit
 
@@ -71,8 +101,8 @@ eine von Claude überarbeitete, über den Dienst `pebs_ordnerstruktur.vorschlag_
 ## Voraussetzungen
 
 - **Synology Drive:** Integration **WebDAV** in Home Assistant, verbunden mit dem WebDAV-Server der NAS. Ihr Benutzer
-  muss den Drive-Ordner lesen und schreiben dürfen. „Meine Dateien“ liegt unter `/home/Drive`, ein Teamordner unter
-  seinem Namen.
+  muss die Drive-Ordner lesen und schreiben dürfen. „Meine Dateien“ liegt unter `/home/Drive`, ein Teamordner oder
+  gemeinsamer Ordner unter seinem Namen (z. B. `/Familie`) – den trägst du als zweiten Drive-Ordner ein.
 - **Gmail:** Integration **IMAP** mit Gmail-Adresse und App-Passwort.
 - Eigene Zugangsdaten speichert die Integration nicht.
 
@@ -82,12 +112,12 @@ eine von Claude überarbeitete, über den Dienst `pebs_ordnerstruktur.vorschlag_
    und **peBs Ordnerstruktur** installieren.
 2. Home Assistant neu starten.
 3. Unter *Einstellungen → Geräte & Dienste → Integration hinzufügen* **peBs Ordnerstruktur** wählen, dann die
-   WebDAV-Verbindung, den Drive-Ordner und das IMAP-Postfach auswählen.
+   WebDAV-Verbindung, den Drive-Ordner, optional einen zweiten Drive-Ordner und das IMAP-Postfach auswählen.
 4. Die Karte auf ein Dashboard legen (sie wird automatisch geladen):
 
 ```yaml
 type: custom:pebs-ordnerstruktur-karte
-# ziel: drive        # optional: nur Drive oder nur Gmail zeigen
+# ziel: drive        # optional: nur ein Ziel zeigen (drive, gemeinsam oder gmail)
 # titel: Ordnung     # optional
 ```
 
@@ -95,15 +125,18 @@ type: custom:pebs-ordnerstruktur-karte
 
 | Entität | Bedeutung |
 |---|---|
-| `button.pebs_ordnerstruktur_drive_neu_ueberlegen` | Drive: Struktur neu überlegen |
+| `button.pebs_ordnerstruktur_drive_neu_ueberlegen` | Eigener Drive-Ordner: Struktur neu überlegen |
+| `button.pebs_ordnerstruktur_gemeinsam_neu_ueberlegen` | Zweiter Drive-Ordner: Struktur neu überlegen (wenn eingetragen) |
 | `button.pebs_ordnerstruktur_gmail_neu_ueberlegen` | Gmail: Struktur neu überlegen |
-| `sensor.pebs_ordnerstruktur_drive` / `…_gmail` | Stand: neu, Vorschlag wartet auf OK, angelegt, Vorschau bereit, läuft, Fehler – mit Fortschritt und letztem Lauf |
+| `sensor.pebs_ordnerstruktur_drive` / `…_gemeinsam` / `…_gmail` | Stand: neu, Vorschlag wartet auf OK, angelegt, Vorschau bereit, läuft, Fehler – mit Fortschritt und letztem Lauf |
 | `sensor.pebs_ordnerstruktur_laeufe` | Anzahl der Läufe, letzter Lauf |
 
 ## Dienste
 
 `ueberlegen`, `einlesen`, `vorschlag_setzen`, `anlegen`, `auswahl_setzen` (Art `zusammen`, `unterordner`,
-`je_datei` oder `bleibt`), `umbau_setzen` (Aufträge `{quelle, ziel}` für „Umbenennen oder verschieben“), `vorschau`
-(mit `modus: aufloesen` oder `umbau`), `aufloesen`, `umbauen`, `rueckgaengig`, `duplikate_loeschen`, `abbrechen` und
-`daten` (liefert Vorschlag, Struktur, Auswahl, Aufträge, Vorschau, vorhandene Ordner und Läufe). Die Felder beschreibt
-die Dienst-Ansicht in Home Assistant.
+`je_datei` oder `bleibt`, für Drive optional `dateien` mit festen Zielen einzelner Dateien), `umbau_setzen` (Aufträge
+`{quelle, ziel}` für „Umbenennen oder verschieben“), `vorschau` (mit `modus: aufloesen` oder `umbau`), `aufloesen`,
+`umbauen`, `rueckgaengig`, `duplikate_loeschen`, `abbrechen`, `daten` (liefert Vorschlag, Struktur, Auswahl,
+Aufträge, Vorschau, vorhandene Ordner und Läufe), `dateien` (Dateien vorhandener Ordner mit Ziel nach den Regeln) und
+`ablageorte` (siehe oben). `ziel` ist `drive`, `gemeinsam` oder `gmail`. Die Felder beschreibt die Dienst-Ansicht in
+Home Assistant.

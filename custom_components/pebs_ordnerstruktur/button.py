@@ -1,4 +1,4 @@
-"""Je ein Knopf „Struktur neu überlegen“ für Synology Drive und Gmail."""
+"""Je ein Knopf „Struktur neu überlegen“ je Drive-Bereich und für Gmail."""
 
 from __future__ import annotations
 
@@ -7,10 +7,10 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from .const import DOMAIN, DRIVE, GMAIL
+from .const import DOMAIN, DRIVE, GEMEINSAM, GMAIL
 from .koordinator import Ordnerstruktur
 
-ICONS = {DRIVE: "mdi:folder-sync-outline", GMAIL: "mdi:email-sync-outline"}
+ICONS = {DRIVE: "mdi:folder-sync-outline", GEMEINSAM: "mdi:folder-account-outline", GMAIL: "mdi:email-sync-outline"}
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback
@@ -29,7 +29,7 @@ class NeuUeberlegen(ButtonEntity):
         self.entity_id = f"button.pebs_ordnerstruktur_{ziel}_neu_ueberlegen"
         self._attr_icon = ICONS[ziel]
         self._attr_device_info = k.geraet_info()
-        self._attr_name = "Drive: Struktur neu überlegen" if ziel == DRIVE else "Gmail: Struktur neu überlegen"
+        self._attr_name = f"{k.name(ziel)}: Struktur neu überlegen"
 
     async def async_press(self) -> None:
         await self.k.async_ueberlegen(self.ziel)
