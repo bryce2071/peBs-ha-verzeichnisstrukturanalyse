@@ -63,6 +63,16 @@ async def test_zwei_bereiche_mit_eigener_struktur_und_ablageorten() -> None:
     assert k.zustand(GEMEINSAM)["phase"] == "vorschlag"
     assert k.zustand("drive")["phase"] == "neu"  # der andere Bereich bleibt, wie er ist
     assert nas.rel_dateien() == vorher_meine
+
+    # Eingelesen, aber noch ohne Struktur: vorhandene Ordner nach ihrer Empfehlung (geschätzt)
+    orte = k.ablageorte(["versicherungen", "finanzen/konten", "haus"])
+    assert not any(b["struktur"] for b in orte["bereiche"])
+    vers = orte["themen"]["versicherungen"]
+    assert [o["pfad"] for o in vers] == [f"{ZWEITER}/Alt/Versicherung"] and vers[0]["geschaetzt"]
+    konten = orte["themen"]["finanzen/konten"]
+    assert [o["rel"] for o in konten] == ["Alt/Bank"] and konten[0]["ersatz"] and konten[0]["geschaetzt"]
+    assert [o["rel"] for o in orte["themen"]["haus"]] == ["Alt/Garten"]
+    assert "Alt" not in {o["rel"] for t in orte["themen"].values() for o in t}  # unklar: nicht geschätzt
     await k.async_anlegen(GEMEINSAM)
     await _fertig(k, GEMEINSAM)
     assert any(p == f"{ZWEITER}/02 Versicherungen" for p in nas.ordner)
@@ -77,6 +87,8 @@ async def test_zwei_bereiche_mit_eigener_struktur_und_ablageorten() -> None:
     vers = {o["ziel"]: o for o in orte["themen"]["versicherungen"]}
     assert vers["drive"]["pfad"] == "/home/Drive/02 Versicherungen"
     assert vers[GEMEINSAM]["pfad"] == f"{ZWEITER}/02 Versicherungen" and vers[GEMEINSAM]["vorhanden"] is True
+    assert len(orte["themen"]["versicherungen"]) == 2  # mit Struktur nur deren Ordner, nichts mehr geschätzt
+    assert not any(o.get("geschaetzt") for t in orte["themen"].values() for o in t)
     konten = {o["ziel"]: o for o in orte["themen"]["finanzen/konten"]}
     assert konten["drive"]["rel"] == "01 Finanzen/Konten & Karten" and "ersatz" not in konten["drive"]
     assert konten[GEMEINSAM].get("ersatz") and konten[GEMEINSAM]["rel"] == "01 Finanzen"  # kein Unterordner dort

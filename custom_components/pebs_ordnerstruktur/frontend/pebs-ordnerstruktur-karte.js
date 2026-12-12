@@ -20,7 +20,7 @@
  */
 (() => {
   const TAG = "pebs-ordnerstruktur-karte";
-  const VERSION = "1.8.1";
+  const VERSION = "1.9.0";
   const HERKUNFT = "peBs Ordnerstruktur";
   if (customElements.get(TAG)) return;
 
@@ -2405,7 +2405,7 @@
           "Gelöscht werden nur alte Ordner, die danach leer sind – Systemreste wie .DS_Store oder Thumbs.db zählen nicht.",
           "<b>„genutzt von …“</b>: Eine andere Integration hat den Ordner in ihren Einstellungen – nach dem Verschieben dort den neuen Pfad eintragen. <b>„Dienstordner?“</b>: Der Name klingt nach einem Ordner, den ein Dienst nutzt (Paperless, Docker, Immich …) – den besser so lassen.",
           "<b>Zwei Drive-Bereiche (neu in 1.8):</b> „Meine Dateien“ (dein eigener Drive-Ordner) und ein zweiter Ordner, z. B. ein gemeinsamer Ordner der Familie, haben je einen eigenen Reiter – mit eigener Struktur, eigener Auswahl, eigener Vorschau und eigenen Läufen. Verschoben wird immer nur innerhalb eines Bereichs. Den zweiten Ordner trägst du in den Einstellungen der Integration ein (leer = aus).",
-          "<b>Ablageorte für die anderen peBs-Integrationen (neu in 1.8):</b> Assistent, Kontoauszüge, Versicherungen, Krankenkasse sowie Strom & Wasser fragen hier nach, wo der Eingang und die Ordner zu ihrem Thema liegen – in beiden Bereichen (z. B. „02 Versicherungen“). Grundlage ist die angelegte Struktur. Benennst oder verschiebst du einen ihrer Ordner unter Punkt 3, ziehen sie von selbst mit, auch beim Rückgängigmachen. Ordner, die du außerhalb von Home Assistant umbenennst, findet sie erst nach neuem Anlegen bzw. Einlesen.",
+          "<b>Ablageorte für die anderen peBs-Integrationen (neu in 1.8):</b> Assistent, Kontoauszüge, Versicherungen, Krankenkasse sowie Strom & Wasser fragen hier nach, wo der Eingang und die Ordner zu ihrem Thema liegen – in beiden Bereichen (z. B. „02 Versicherungen“). Grundlage ist die angelegte Struktur. <b>Neu in 1.9:</b> Hat ein Bereich noch keine (z. B. ein gemeinsamer Ordner vor dem Aufräumen), nennt sie dort die vorhandenen Ordner, die sie einem Thema sicher oder wahrscheinlich zuordnet (Stand des letzten Einlesens) – so lesen die anderen Integrationen den Bereich schon vorher mit; Ordner mit unklarem Inhalt bleiben außen vor. Benennst oder verschiebst du einen ihrer Ordner unter Punkt 3, ziehen sie von selbst mit, auch beim Rückgängigmachen. Ordner, die du außerhalb von Home Assistant umbenennst, findet sie erst nach neuem Anlegen bzw. Einlesen.",
         );
       }
       punkte.push(

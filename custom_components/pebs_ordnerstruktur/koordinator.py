@@ -452,6 +452,10 @@ class Ordnerstruktur:
                   angelegten Struktur in allen Bereichen; fehlt der Unterordner, steht der Hauptordner da („ersatz“)
         ordner    (mit_ordnern) alle Ordner der angelegten Strukturen mit Thema – z. B. für das Einsortieren
 
+        Hat ein Bereich noch keine angelegte Struktur (etwa ein gemeinsamer Ordner vor dem Aufräumen), stehen dort die
+        vorhandenen Ordner nach ihrer Empfehlung („geschaetzt“: sicher oder wahrscheinlich, Stand des letzten
+        Einlesens) – so lesen die anderen Integrationen ihn schon vor dem Aufräumen mit.
+
         Pfade sind vollständige Pfade auf dem WebDAV-Server (wie in den Einstellungen der anderen Integrationen).
         „vorhanden“ beruht auf dem letzten Einlesen (None = noch nie eingelesen)."""
         bereiche: list[dict[str, Any]] = []
@@ -479,6 +483,19 @@ class Ordnerstruktur:
                     "name": _thema_name(e.get("kat"), e.get("unter")),
                     "vorhanden": (e["pfad"].casefold() in vorhanden) if vorhanden is not None else None,
                 })
+            if not struktur:  # noch keine Struktur: vorhandene Ordner nach ihrer Empfehlung (geschätzt)
+                for o in bestand.get("ordner") or []:
+                    v = o.get("vorschlag") or {}
+                    kat = v.get("kat")
+                    if (o.get("pfad") in (None, ".") or not kat or kat == AUFFANG or kat not in KAT
+                            or v.get("sicherheit") not in ("sicher", "wahrscheinlich")):
+                        continue
+                    e = {"kat": kat, "unter": v.get("unter") or None}
+                    alle_ordner.append({
+                        "ziel": z, "bereich": self.name(z), "pfad": _absolut(wurzel, o["pfad"]), "rel": o["pfad"],
+                        "thema": self._thema(e), "kat": kat, "unter": e["unter"],
+                        "name": _thema_name(kat, e["unter"]), "vorhanden": True, "geschaetzt": True,
+                    })
         gefragt = [str(t).strip().strip("/") for t in (themen or []) if str(t).strip().strip("/")]
         if not gefragt:
             gefragt = sorted({o["thema"] for o in alle_ordner if o["thema"]})
@@ -495,8 +512,9 @@ class Ordnerstruktur:
                 if not treffer and not unter:
                     treffer = im
                 aus_themen[t] += [{"ziel": o["ziel"], "bereich": o["bereich"], "pfad": o["pfad"], "rel": o["rel"],
-                                   "vorhanden": o["vorhanden"], **({"ersatz": True} if ersatz else {})}
-                                  for o in treffer]
+                                   "vorhanden": o["vorhanden"], **({"ersatz": True} if ersatz else {}),
+                                   **({"geschaetzt": True} if o.get("geschaetzt") else {})}
+                                  for o in _oberste(treffer)]
         aus: dict[str, Any] = {"version": VERSION, "stand": _iso(), "bereiche": bereiche, "themen": aus_themen}
         if mit_ordnern:
             aus["ordner"] = alle_ordner
@@ -1577,6 +1595,12 @@ class Ordnerstruktur:
         await self._lauf_beenden(ziel, f"„{ordner}“ gelöscht – {z.get('duplikate', 0)} Duplikate, {mb:.1f} MB"
                                  if eintrag["ok"] else f"Löschen fehlgeschlagen: {eintrag.get('fehler')}",
                                  {"duplikate": z.get("duplikate", 0)})
+
+
+def _oberste(ordner: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Ohne Ordner, die in einem anderen der Liste liegen (der wird samt Unterordnern gelesen)."""
+    return [o for o in ordner if not any(p is not o and p["ziel"] == o["ziel"] and p["rel"] != o["rel"]
+                                         and liegt_in(o["rel"], p["rel"]) for p in ordner)]
 
 
 def _absolut(wurzel: str, rel: str) -> str:

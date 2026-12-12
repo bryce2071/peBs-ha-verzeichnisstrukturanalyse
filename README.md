@@ -75,6 +75,10 @@ Der Dienst `pebs_ordnerstruktur.ablageorte` (Antwort, ändert nichts) liefert:
   Unterkategorie (`finanzen/konten`, `vertraege/energie`, `haus/nebenkosten`, `gesundheit/kasse`, `behoerden/recht`
   …, Schlüssel wie in `ordnung.py`). Gibt es den Unterordner in einem Bereich nicht, steht dort der Hauptordner mit
   `ersatz: true`. `vorhanden` beruht auf dem letzten Einlesen.
+  Hat ein Bereich noch keine angelegte Struktur, ist aber schon eingelesen (z. B. nach „Neu überlegen“), stehen dort
+  die vorhandenen Ordner, die die Integration einem Thema sicher oder wahrscheinlich zuordnet, mit `geschaetzt: true`
+  (ab 1.9.0) – so lesen die anderen Integrationen einen Bereich schon vor dem Aufräumen mit. Ordner mit unklarem Inhalt
+  fehlen dann; sobald die Struktur angelegt ist, zählen nur noch deren Ordner.
 - mit `ordner: true` zusätzlich alle Ordner der angelegten Strukturen mit Thema und Namen (z. B. fürs Einsortieren).
 
 Benennt oder verschiebt „Umbenennen oder verschieben“ einen Ordner der Struktur, führt die Integration ihn danach

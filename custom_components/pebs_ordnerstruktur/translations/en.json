@@ -236,7 +236,7 @@
     },
     "ablageorte": {
       "name": "Get storage locations",
-      "description": "For other peBs integrations: Drive areas with inbox and the folders of the created structure per topic (e.g. versicherungen or finanzen/konten) – as paths on the WebDAV server.",
+      "description": "For other peBs integrations: Drive areas with inbox and the folders of the created structure per topic (e.g. versicherungen or finanzen/konten), in areas without a structure the matching existing folders – as paths on the WebDAV server.",
       "fields": {
         "themen": {
           "name": "Topics",

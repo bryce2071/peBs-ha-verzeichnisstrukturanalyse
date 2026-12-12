@@ -29,7 +29,8 @@
   nachsehen – Bereiche mit Eingang und Ordner der angelegten Struktur je Thema (`kat` bzw. `kat/unter`, Schlüssel aus
   `ordnung.py`), vollständige WebDAV-Pfade. Nutzer: peBs Assistent (Einsortieren), Kontoauszüge, Versicherungen,
   Krankenkassenleistungen, Strom & Wasser (Drive-Ordner) – ändern sich Dienst, Felder, Antwort oder Kategorie-Schlüssel,
-  dort mitziehen. Nach einem Umbau (`umbau`) führt `_struktur_nachziehen` mitgewanderte Struktur-Ordner unter dem neuen
+  dort mitziehen. Bereiche ohne angelegte Struktur liefern ab 1.9.0 geschätzte Ordner (Empfehlung sicher/wahrscheinlich
+  aus `bestand[ziel]["ordner"]`, Feld `geschaetzt`, ohne Ordner in Ordnern der Liste). Nach einem Umbau (`umbau`) führt `_struktur_nachziehen` mitgewanderte Struktur-Ordner unter dem neuen
   Pfad (`lauf["struktur_umzug"]`, `_struktur_zurueck` beim Rückgängigmachen).
 - Feste Ziele einzelner Dateien (Einordnen durch Claude im Chat): Auswahl-Eintrag `dateien` ({Dateipfad: Zielordner},
   geprüft in `_dateien_pruefen`; fehlt das Feld, bleiben die bisherigen – die Karte schickt es nicht mit). Der Planer

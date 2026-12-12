@@ -236,7 +236,7 @@
     },
     "ablageorte": {
       "name": "Ablageorte abrufen",
-      "description": "Für andere peBs-Integrationen: Drive-Bereiche mit Eingang und die Ordner der angelegten Struktur je Thema (z. B. versicherungen oder finanzen/konten) – als Pfade auf dem WebDAV-Server.",
+      "description": "Für andere peBs-Integrationen: Drive-Bereiche mit Eingang und die Ordner der angelegten Struktur je Thema (z. B. versicherungen oder finanzen/konten), in Bereichen ohne Struktur die passend eingeordneten vorhandenen Ordner – als Pfade auf dem WebDAV-Server.",
       "fields": {
         "themen": {
           "name": "Themen",
