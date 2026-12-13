@@ -4,7 +4,7 @@ from __future__ import annotations
 
 DOMAIN = "pebs_ordnerstruktur"
 NAME = "peBs Ordnerstruktur"
-VERSION = "1.12.0"
+VERSION = "1.13.0"
 REPO = "https://github.com/bryce2071/pebs-ha-verzeichnisstrukturanalyse"
 
 # Karte (wird von der Integration ausgeliefert und auf allen Dashboards geladen)
@@ -89,6 +89,8 @@ WECHSEL_MAX = 3000  # höchstens so viele Einträge für „In den anderen Berei
 DIENST_WECHSEL_SETZEN = "wechsel_setzen"
 DIENST_WECHSELN = "wechseln"
 DIENST_LEERE = "leere_entfernen"
+DIENST_DATEIEN_LOESCHEN = "dateien_loeschen"  # einzelne Dateien löschen – nur nach ausdrücklicher Zustimmung
+DATEIEN_LOESCHEN_MAX = 200  # höchstens so viele Dateien auf einmal
 # peBs Assistent: nach jedem Lauf die neuen Wege melden, damit seine Dokumente auf den neuen Ort zeigen
 ASSISTENT_DOMAIN = "pebs_assistent"
 ASSISTENT_PFADE = "pfade_umziehen"

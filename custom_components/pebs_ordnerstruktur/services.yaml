@@ -236,3 +236,18 @@ leere_entfernen:
           options:
             - drive
             - gemeinsam
+
+dateien_loeschen:
+  fields:
+    ziel:
+      required: true
+      selector:
+        select:
+          options:
+            - drive
+            - gemeinsam
+    dateien:
+      required: true
+      example: '["Alte Ordner/Passwortliste.csv"]'
+      selector:
+        object:

@@ -311,6 +311,20 @@
           "description": "drive oder gemeinsam."
         }
       }
+    },
+    "dateien_loeschen": {
+      "name": "Einzelne Dateien löschen",
+      "description": "Löscht die angegebenen Dateien (nie Ordner) – nur nach ausdrücklicher Zustimmung, z. B. für ungeschützte Passwort-Listen. Jeder Pfad muss im zuletzt eingelesenen Stand eine Datei sein. Gelöschtes landet im Papierkorb der NAS, wenn er eingeschaltet ist; rückgängig machen lässt es sich hier nicht.",
+      "fields": {
+        "ziel": {
+          "name": "Bereich",
+          "description": "drive oder gemeinsam."
+        },
+        "dateien": {
+          "name": "Dateien",
+          "description": "Liste der Dateipfade relativ zum Bereich (höchstens 200)."
+        }
+      }
     }
   }
 }

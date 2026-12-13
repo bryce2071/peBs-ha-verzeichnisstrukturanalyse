@@ -75,6 +75,15 @@ lässt sich rückgängig machen: die Ordner entstehen neu und werden wieder eing
 Ordner“ unter „Vorhandenes auflösen“. Ab 1.12.0 beschränkt `ordner` (Liste, relativ zum Bereich) die Suche auf
 diese Ordner samt Unterordnern – etwa nur die Ordner, die ein Umzug geleert hat.
 
+### Einzelne Dateien löschen (ab 1.13.0)
+
+`dateien_loeschen` (`ziel`, `dateien` = Liste von Pfaden relativ zum Bereich, höchstens 200) löscht genau diese
+Dateien – nie Ordner, nie etwas in System- oder Duplikate-Ordnern und nur, was beim letzten Einlesen als Datei da war.
+Gedacht für den Chat mit Claude, nur nach ausdrücklicher Zustimmung, etwa für ungeschützte Passwort-Listen. Vor jedem
+Löschen sieht die Integration nach, ob unter dem Pfad wirklich eine Datei liegt. Gelöschtes landet im Papierkorb der
+NAS, wenn er für den Ordner eingeschaltet ist; „Rückgängig“ gibt es dafür nicht. Der Lauf steht mit Protokoll in den
+Läufen.
+
 ### peBs Assistent bleibt aktuell (ab 1.11.0)
 
 Nach jedem Lauf, der Dateien verschiebt (Auflösen, Umbenennen/Verschieben, in den anderen Bereich, Rückgängig), ruft
@@ -170,7 +179,7 @@ type: custom:pebs-ordnerstruktur-karte
 `je_datei` oder `bleibt`, für Drive optional `dateien` mit festen Zielen einzelner Dateien), `umbau_setzen` (Aufträge
 `{quelle, ziel}` für „Umbenennen oder verschieben“), `wechsel_setzen` (Einträge `{quelle, ziel}` für „In den anderen
 Bereich verschieben“), `vorschau` (mit `modus: aufloesen`, `umbau`, `wechsel` oder `leer`), `aufloesen`, `umbauen`,
-`wechseln`, `leere_entfernen`, `rueckgaengig`, `duplikate_loeschen`, `abbrechen`, `daten` (liefert Vorschlag, Struktur, Auswahl,
+`wechseln`, `leere_entfernen`, `dateien_loeschen`, `rueckgaengig`, `duplikate_loeschen`, `abbrechen`, `daten` (liefert Vorschlag, Struktur, Auswahl,
 Aufträge, Vorschau, vorhandene Ordner und Läufe), `dateien` (Dateien vorhandener Ordner mit Ziel nach den Regeln) und
 `ablageorte` (siehe oben). `ziel` ist `drive`, `gemeinsam` oder `gmail`. Die Felder beschreibt die Dienst-Ansicht in
 Home Assistant.

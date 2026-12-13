@@ -20,7 +20,7 @@
  */
 (() => {
   const TAG = "pebs-ordnerstruktur-karte";
-  const VERSION = "1.12.0";
+  const VERSION = "1.13.0";
   const HERKUNFT = "peBs Ordnerstruktur";
   if (customElements.get(TAG)) return;
 
@@ -33,6 +33,7 @@
   const LAUF_ICON = {
     ueberlegen: "mdi:lightbulb-on-outline", anlegen: "mdi:folder-plus-outline", aufloesen: "mdi:folder-move-outline",
     umbau: "mdi:folder-swap-outline", wechsel: "mdi:folder-arrow-right-outline", leer: "mdi:folder-remove-outline", rueckgaengig: "mdi:undo-variant", duplikate_loeschen: "mdi:delete-sweep-outline",
+    dateien_loeschen: "mdi:file-remove-outline",
   };
   const AENDERNDE_LAEUFE = ["anlegen", "aufloesen", "umbau", "rueckgaengig"];
   const EINGABEN = ["namefeld", "zielpfad", "umb_name", "umb_ort", "umb_ort_alle"];
@@ -2507,13 +2508,14 @@
         "<b>Inhalt übernehmen</b>: Der Inhalt kommt direkt ins Ziel. Was eindeutig in einen Unterordner des Ziels gehört, landet dort.",
         "<b>Als Unterordner</b>: Der Ordner wandert mit seinem Namen ins Ziel, zum Beispiel „AXA“ → „02 Versicherungen/AXA“.",
         "<b>Jede Datei einzeln</b>: Jede Datei und jeder Unterordner wird für sich eingeordnet; Unklares kommt nach „00 Eingang/_Unsortiert/&lt;Ordnername&gt;“. Nicht für Programmordner (etwa portable Programme) – die würden zerlegt.",
-        "<b>Warum „_Unsortiert“?</b> „00 Eingang“ in „Meine Dateien“ ist der Import-Ordner von peBs Assistent: Was du dort hineinlegst, importiert er und gibt es weiter (Finanzguru-Exporte an Kontoauszüge, Belege nach Paperless …). Ordner mit „_“ vorne lässt er liegen – so landet Unklares im Eingang, ohne als neues Dokument importiert zu werden. Im zweiten Bereich ist „00 Eingang/_Unsortiert“ einfach der Platz für Unklares.",
+        "<b>Warum „_Unsortiert“?</b> „00 Eingang“ ist der Import-Ordner von peBs Assistent (in dem Bereich, den du dort eingestellt hast): Was du dort hineinlegst, importiert er und gibt es weiter (Finanzguru-Exporte an Kontoauszüge, Belege nach Paperless …). Ordner mit „_“ vorne lässt er liegen – so landet Unklares im Eingang, ohne als neues Dokument importiert zu werden. Im anderen Bereich ist „00 Eingang/_Unsortiert“ einfach der Platz für Unklares.",
         "<b>So lassen – nichts ändern</b>: Der Ordner bleibt, wie und wo er ist, auch wenn du seinen Oberordner auflöst. Hakst du einen Unterordner eines schon gewählten Ordners an, steht er gleich auf „so lassen“.",
         "<b>Ziel</b>: ein Ordner der neuen Struktur oder „Anderer oder neuer Ordner …“ – Pfad eintippen, zum Beispiel „06 Technik/Programme“. Beim Tippen werden vorhandene Ordner vorgeschlagen; gibt es den Ordner noch nicht, wird er angelegt.",
         "Unterordner gehen mit, wenn du den Oberordner wählst. Zugeklappte Ordner zeigen, wie viel darin angehakt ist.",
         "„Alle sicheren Empfehlungen anhaken“ hakt nur oberste Ordner mit sicherer Empfehlung an.",
         "<b>Vorschau berechnen</b> liest die Auswahl frisch ein, prüft auf Duplikate und zeigt, was passiert. Sie gilt eine Stunde und nur für genau diese Auswahl. Erst nach dem Häkchen „Ich habe die Vorschau geprüft“ geht „Jetzt auflösen“.",
         "<b>Leere Ordner entfernen (neu in 1.11):</b> Unter „Vorhandenes auflösen“ sucht „Leere Ordner suchen“ alle Ordner ohne eine einzige Datei (auch nicht in Unterordnern). Du prüfst die Liste, setzt den Haken und löschst sie. Der Eingang und der Import-Ordner von peBs Assistent bleiben immer; leere Ordner der Struktur werden mit gelöscht und aus der Struktur ausgetragen – die anderen peBs-Integrationen sehen dort dann nicht mehr nach. Der Lauf lässt sich rückgängig machen (die Ordner entstehen neu und werden wieder eingetragen). Ab 1.12 lässt sich die Suche auf bestimmte Ordner beschränken (Dienst „vorschau“ mit Modus „leer“ und „ordner“ – z. B. wenn Claude im Chat nur die durch einen Umzug leer gewordenen Ordner entfernt); die Vorschau zeigt dann „nur in: …“.",
+        "<b>Einzelne Dateien löschen (neu in 1.13):</b> Nur über Claude im Chat und nur nach deinem ausdrücklichen OK – etwa für ungeschützte Passwort-Listen oder Bildschirmfotos mit Passwörtern (Dienst „dateien_loeschen“). Gelöscht werden nur Dateien, nie Ordner, und nur, was beim letzten Einlesen als Datei da war. Gelöschtes landet im Papierkorb der NAS, wenn er für den Ordner eingeschaltet ist; „Rückgängig“ gibt es dafür nicht. Der Lauf steht in den Läufen.",
         "<b>peBs Assistent bleibt aktuell (neu in 1.11):</b> Nach jedem Lauf, der Dateien verschiebt (Auflösen, Umbenennen/Verschieben, in den anderen Bereich, Rückgängig), meldet die Integration die neuen Wege an peBs Assistent (Dienst „pfade_umziehen“). Seine Dokumente zeigen dann auf den neuen Ort; bei Duplikaten auf die Datei, die behalten wurde.",
         "<b>In den anderen Bereich verschieben (neu in 1.10):</b> Claude kann im Chat Dateien und Ordner eintragen, die in den anderen Drive-Bereich wandern sollen – z. B. Haushaltsdokumente aus „Meine Dateien“ in den gemeinsamen Ordner (Dienst „wechsel_setzen“). Das Kästchen „In den anderen Bereich“ unter „Vorhandenes auflösen“ zeigt die Einträge; du berechnest die Vorschau, prüfst sie und startest „Jetzt … verschieben“ selbst. Schon vorhandene Dateien (gleicher Inhalt) kommen in den Ordner „_Duplikate“ des Bereichs, aus dem verschoben wird, leer gewordene Ordner werden entfernt, Ordner der Struktur bleiben stehen. Der Lauf steht in den Läufen und lässt sich rückgängig machen.",
         "<b>Von Claude einordnen lassen (neu in 1.8):</b> Sag Claude im Chat, dass es einordnen soll. Claude liest Ordner- und Dateinamen über Home Assistant (Dienste „daten“ und „dateien“), setzt je Ordner Art und Ziel und für einzelne Dateien ein festes Ziel – zu erkennen an „… mit festem Ziel“. Feste Ziele gelten vor der Empfehlung, auch wenn der Ordner sonst als Ganzes wandert. Du prüfst die Vorschau und startest „Jetzt auflösen“ selbst. „Feste Ziele verwerfen“ nimmt sie für einen Ordner wieder heraus; änderst du Art oder Ziel, bleiben sie.",

@@ -50,6 +50,7 @@ from .const import (
     CONF_NUMMERN_GMAIL,
     CONF_STICHPROBE,
     CONF_WEBDAV,
+    DATEIEN_LOESCHEN_MAX,
     DATEIEN_MAX,
     DOMAIN,
     DRIVE,
@@ -115,6 +116,7 @@ LAUF_TITEL = {
     "leer": "Leere Ordner entfernt",
     "rueckgaengig": "Rückgängig gemacht",
     "duplikate_loeschen": "Duplikate gelöscht",
+    "dateien_loeschen": "Dateien gelöscht",
 }
 JOB_TITEL = {
     "ueberlegen": "Struktur überlegen",
@@ -127,6 +129,7 @@ JOB_TITEL = {
     "leer": "Leere Ordner entfernen",
     "rueckgaengig": "Rückgängig machen",
     "duplikate_loeschen": "Duplikate löschen",
+    "dateien_loeschen": "Dateien löschen",
 }
 _GMAIL_SYSTEM = ("INBOX", "[GMAIL]", "[GOOGLE MAIL]")
 ANZEIGE_MAX = 300
@@ -1103,6 +1106,43 @@ class Ordnerstruktur:
         self._starten(lauf["ziel"], "rueckgaengig", partial(self._rueckgaengig, lauf))
         return {"gestartet": True, "ziel": lauf["ziel"]}
 
+    async def async_dateien_loeschen(self, ziel: str, dateien: list[str]) -> dict[str, Any]:
+        """Einzelne Dateien löschen, nie Ordner – nur nach ausdrücklicher Zustimmung (etwa ungeschützte
+        Passwort-Listen, die Claude im Chat findet). Jeder Pfad muss im zuletzt eingelesenen Stand eine Datei sein."""
+        ziel = self._ziel(ziel)
+        if not ist_drive(ziel):
+            raise ServiceValidationError("Dateien löscht peBs Ordnerstruktur nur in Drive-Bereichen.")
+        baum = self._baum.get(ziel)
+        if not isinstance(baum, tuple):
+            raise ServiceValidationError(f"Für {self.name(ziel)} liegt keine Dateiliste vor – bitte zuerst neu "
+                                         "einlesen (Dienst „einlesen“).")
+        wurzel = baum[0]
+        liste: list[dict[str, Any]] = []
+        gesehen: set[str] = set()
+        for roh in dateien or []:
+            pfad = str(roh or "").replace("\\", "/").strip().strip("/")
+            if not pfad or pfad.casefold() in gesehen:
+                continue
+            teile = pfad.split("/")
+            if any(t in ("", ".", "..") for t in teile):
+                raise ServiceValidationError(f"„{pfad}“ ist kein gültiger Pfad.")
+            if any(t.startswith(SYSTEM_PRAEFIXE) or t == QUARANTAENE for t in teile[:-1]):
+                raise ServiceValidationError(f"„{pfad}“ liegt in einem System- oder Duplikate-Ordner.")
+            eltern, _, name = pfad.rpartition("/")
+            knoten = wurzel if not eltern else wurzel.finden(eltern)
+            datei = knoten.datei_holen(name) if knoten is not None else None
+            if knoten is None or datei is None:
+                raise ServiceValidationError(f"„{pfad}“ ist keine Datei in {self.name(ziel)} (Stand des letzten "
+                                             "Einlesens).")
+            gesehen.add(pfad.casefold())
+            liste.append({"pfad": verbinden(knoten.pfad, datei.name), "groesse": datei.groesse})
+        if not liste:
+            raise ServiceValidationError("Keine Datei angegeben.")
+        if len(liste) > DATEIEN_LOESCHEN_MAX:
+            raise ServiceValidationError(f"Höchstens {DATEIEN_LOESCHEN_MAX} Dateien auf einmal.")
+        self._starten(ziel, "dateien_loeschen", partial(self._dateien_loeschen, ziel, liste))
+        return {"gestartet": True, "dateien": len(liste)}
+
     async def async_duplikate_loeschen(self, lauf_id: str) -> dict[str, Any]:
         lauf = self._lauf(lauf_id)
         if not ist_drive(lauf.get("ziel") or "") or not lauf.get("quarantaene") or lauf.get("duplikate_geloescht"):
@@ -1874,6 +1914,39 @@ class Ordnerstruktur:
         if fehler:
             text += f" · {fehler} Fehler"
         await self._lauf_beenden(ziel, text, zahlen)
+
+    async def _dateien_loeschen(self, ziel: str, liste: list[dict[str, Any]]) -> None:
+        self._lauf_beginnen(ziel, "dateien_loeschen")
+        dav = self._webdav(ziel)
+        geloescht, menge = 0, 0
+        for i, e in enumerate(liste):
+            self._pruefen(ziel)
+            self._fortschritt(ziel, "Dateien löschen", i, len(liste))
+            eintrag: dict[str, Any] = {"op": "loeschen", "pfad": e["pfad"], "groesse": e["groesse"], "ok": False}
+            try:
+                await dav.datei_loeschen(e["pfad"])
+                eintrag["ok"] = True
+                geloescht += 1
+                menge += int(e["groesse"] or 0)
+            except ZugangFehler:
+                raise
+            except WebDavFehler as err:
+                eintrag["fehler"] = str(err)
+            self._protokoll[ziel].append(eintrag)
+        self._fortschritt(ziel, "Dateien löschen", len(liste), len(liste))
+        baum = self._baum.get(ziel)
+        if isinstance(baum, tuple):  # gelöschte Dateien auch aus dem eingelesenen Stand nehmen
+            for e in self._protokoll[ziel]:
+                if e.get("op") == "loeschen" and e.get("ok"):
+                    eltern, _, name = e["pfad"].rpartition("/")
+                    knoten = baum[0] if not eltern else baum[0].finden(eltern)
+                    if knoten is not None:
+                        knoten.dateien.pop(name, None)
+        await self._bestand_neu(ziel)
+        fehler = len(liste) - geloescht
+        text = f"{_mz(geloescht, 'Datei', 'Dateien')} gelöscht ({menge / 1024 / 1024:.1f} MB)"
+        await self._lauf_beenden(ziel, text + (f" · {fehler} Fehler" if fehler else ""),
+                                 {"dateien": geloescht, "bytes": menge, "fehler": fehler})
 
     async def _duplikate_loeschen(self, alt: dict[str, Any]) -> None:
         ziel = alt["ziel"]

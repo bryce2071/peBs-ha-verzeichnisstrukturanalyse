@@ -311,6 +311,20 @@
           "description": "drive or gemeinsam."
         }
       }
+    },
+    "dateien_loeschen": {
+      "name": "Delete single files",
+      "description": "Deletes the given files (never folders) – only after explicit consent, e.g. for unprotected password lists. Each path must be a file in the last read-in state. Deleted files go to the NAS recycle bin if it is enabled; this cannot be undone here.",
+      "fields": {
+        "ziel": {
+          "name": "Area",
+          "description": "drive or gemeinsam."
+        },
+        "dateien": {
+          "name": "Files",
+          "description": "List of file paths relative to the area (at most 200)."
+        }
+      }
     }
   }
 }

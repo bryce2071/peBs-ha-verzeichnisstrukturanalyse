@@ -28,6 +28,7 @@ from homeassistant.helpers.typing import ConfigType
 
 from .const import (
     ALLE_ZIELE,
+    DATEIEN_LOESCHEN_MAX,
     DATEIEN_MAX,
     DIENST_ABBRECHEN,
     DIENST_ABLAGEORTE,
@@ -35,6 +36,7 @@ from .const import (
     DIENST_AUFLOESEN,
     DIENST_AUSWAHL,
     DIENST_DATEIEN,
+    DIENST_DATEIEN_LOESCHEN,
     DIENST_DATEN,
     DIENST_DUPLIKATE_LOESCHEN,
     DIENST_EINLESEN,
@@ -81,6 +83,9 @@ SCHEMA_WECHSEL = vol.Schema({vol.Required("ziel"): vol.In(list(DRIVE_ZIELE)),
                              vol.Required("eintraege"): vol.All(cv.ensure_list, [dict])})
 SCHEMA_WECHSELN = vol.Schema({vol.Required("ziel"): vol.In(list(DRIVE_ZIELE))})
 SCHEMA_LAUF = vol.Schema({vol.Required("lauf"): cv.string})
+SCHEMA_DATEIEN_LOESCHEN = vol.Schema({vol.Required("ziel"): vol.In(list(DRIVE_ZIELE)),
+                                      vol.Required("dateien"): vol.All(cv.ensure_list, [cv.string],
+                                                                       vol.Length(min=1, max=DATEIEN_LOESCHEN_MAX))})
 SCHEMA_ABLAGEORTE = vol.Schema({vol.Optional("themen"): vol.All(cv.ensure_list, [cv.string]),
                                 vol.Optional("ziel"): vol.In(list(DRIVE_ZIELE)),
                                 vol.Optional("ordner", default=False): cv.boolean})
@@ -152,6 +157,9 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     async def _rueckgaengig(call: ServiceCall) -> ServiceResponse:
         return await (await _admin(hass, call)).async_rueckgaengig(call.data["lauf"])
 
+    async def _dateien_loeschen(call: ServiceCall) -> ServiceResponse:
+        return await (await _admin(hass, call)).async_dateien_loeschen(call.data["ziel"], call.data["dateien"])
+
     async def _duplikate(call: ServiceCall) -> ServiceResponse:
         return await (await _admin(hass, call)).async_duplikate_loeschen(call.data["lauf"])
 
@@ -188,6 +196,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     anmelden(DIENST_LEERE, _leere_entfernen, SCHEMA_WECHSELN, optional)
     anmelden(DIENST_RUECKGAENGIG, _rueckgaengig, SCHEMA_LAUF, optional)
     anmelden(DIENST_DUPLIKATE_LOESCHEN, _duplikate, SCHEMA_LAUF, optional)
+    anmelden(DIENST_DATEIEN_LOESCHEN, _dateien_loeschen, SCHEMA_DATEIEN_LOESCHEN, optional)
     anmelden(DIENST_ABBRECHEN, _abbrechen, SCHEMA_ZIEL, optional)
     anmelden(DIENST_DATEN, _daten, SCHEMA_DATEN, nur)
     anmelden(DIENST_ABLAGEORTE, _ablageorte, SCHEMA_ABLAGEORTE, nur)

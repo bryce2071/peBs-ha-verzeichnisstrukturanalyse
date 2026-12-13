@@ -289,6 +289,21 @@ class WebDav:
         self._pruefen(status, f"Ordner „{rel}“ löschen")
         return True, ""
 
+    async def datei_loeschen(self, rel: str) -> None:
+        """Löscht genau eine Datei, nie einen Ordner (landet im Papierkorb der NAS, wenn er für den Ordner
+        eingeschaltet ist). Vorher wird nachgesehen, ob unter dem Pfad wirklich eine Datei liegt."""
+        rel = rel.strip("/")
+        eltern, _, name = rel.rpartition("/")
+        if not name:
+            raise WebDavFehler("Keine Datei angegeben.")
+        eintrag = next((e for e in await self.liste(eltern) if e["name"] == name), None)
+        if eintrag is None:
+            raise FehltWebDav(f"„{rel}“: nicht gefunden.")
+        if eintrag["ordner"]:
+            raise WebDavFehler(f"„{rel}“ ist ein Ordner – gelöscht werden nur Dateien.")
+        status, _t = await self._anfrage("DELETE", rel, ordner=False)
+        self._pruefen(status, f"„{rel}“ löschen")
+
     async def loeschen(self, rel: str) -> None:
         """Löscht einen Ordner samt Inhalt – nur für den Duplikate-Ordner gedacht (landet im Papierkorb der NAS,
         wenn er für den Ordner eingeschaltet ist)."""
