@@ -72,7 +72,8 @@ Systemordner, der Eingang der Struktur und der Import-Ordner von peBs Assistent.
 deiner Prüfung – nur, was dann noch ganz leer ist. Leere Ordner der angelegten Struktur werden dabei aus der Struktur
 ausgetragen (und im Vorschlag abgewählt), sodass `ablageorte` sie den anderen Integrationen nicht mehr nennt. Der Lauf
 lässt sich rückgängig machen: die Ordner entstehen neu und werden wieder eingetragen. In der Karte: Kästchen „Leere
-Ordner“ unter „Vorhandenes auflösen“.
+Ordner“ unter „Vorhandenes auflösen“. Ab 1.12.0 beschränkt `ordner` (Liste, relativ zum Bereich) die Suche auf
+diese Ordner samt Unterordnern – etwa nur die Ordner, die ein Umzug geleert hat.
 
 ### peBs Assistent bleibt aktuell (ab 1.11.0)
 

@@ -45,7 +45,8 @@
   Wurzel, damit `duplikate_loeschen` unverändert gilt. Nach dem Lauf werden beide Bereiche neu eingelesen.
 - Leere Ordner ab 1.11.0: `plan.leere_ordner` (rein, tiefste zuerst; Schutz: Eingang der Struktur und Import-Ordner
   von peBs Assistent aus dessen Optionen, `_eingang_schutz`), Modus „leer“ in `vorschau`, Ausführen
-  `leere_entfernen` (Lauf-Art „leer“ nur mit `aufraeumen`-Schritten). `_struktur_bereinigen` trägt gelöschte
+  `leere_entfernen` (Lauf-Art „leer“ nur mit `aufraeumen`-Schritten); ab 1.12.0 `vorschau` mit `ordner` = nur dort
+  suchen (`plan["nur"]`). `_struktur_bereinigen` trägt gelöschte
   Strukturordner aus (`lauf["struktur_entfernt"]`, `vorschlag_abgewaehlt`), `_struktur_wieder` beim Rückgängigmachen.
 - Meldung an peBs Assistent ab 1.11.0: `_assistent_melden` nach Auflösen, Umbau, Wechsel und Rückgängig (nur Drive)
   ruft `pebs_assistent.pfade_umziehen` mit `_wege` (vollständige Pfade; Duplikate → behaltene Datei, wo sie jetzt

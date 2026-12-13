@@ -100,6 +100,10 @@ vorschau:
             - umbau
             - wechsel
             - leer
+    ordner:
+      example: '["01 Finanzen", "Alte Ordner"]'
+      selector:
+        object:
 
 aufloesen:
   fields:

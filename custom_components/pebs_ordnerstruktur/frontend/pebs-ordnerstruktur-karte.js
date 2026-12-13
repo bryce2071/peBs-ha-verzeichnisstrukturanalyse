@@ -20,7 +20,7 @@
  */
 (() => {
   const TAG = "pebs-ordnerstruktur-karte";
-  const VERSION = "1.11.0";
+  const VERSION = "1.12.0";
   const HERKUNFT = "peBs Ordnerstruktur";
   if (customElements.get(TAG)) return;
 
@@ -2513,7 +2513,7 @@
         "Unterordner gehen mit, wenn du den Oberordner wählst. Zugeklappte Ordner zeigen, wie viel darin angehakt ist.",
         "„Alle sicheren Empfehlungen anhaken“ hakt nur oberste Ordner mit sicherer Empfehlung an.",
         "<b>Vorschau berechnen</b> liest die Auswahl frisch ein, prüft auf Duplikate und zeigt, was passiert. Sie gilt eine Stunde und nur für genau diese Auswahl. Erst nach dem Häkchen „Ich habe die Vorschau geprüft“ geht „Jetzt auflösen“.",
-        "<b>Leere Ordner entfernen (neu in 1.11):</b> Unter „Vorhandenes auflösen“ sucht „Leere Ordner suchen“ alle Ordner ohne eine einzige Datei (auch nicht in Unterordnern). Du prüfst die Liste, setzt den Haken und löschst sie. Der Eingang und der Import-Ordner von peBs Assistent bleiben immer; leere Ordner der Struktur werden mit gelöscht und aus der Struktur ausgetragen – die anderen peBs-Integrationen sehen dort dann nicht mehr nach. Der Lauf lässt sich rückgängig machen (die Ordner entstehen neu und werden wieder eingetragen).",
+        "<b>Leere Ordner entfernen (neu in 1.11):</b> Unter „Vorhandenes auflösen“ sucht „Leere Ordner suchen“ alle Ordner ohne eine einzige Datei (auch nicht in Unterordnern). Du prüfst die Liste, setzt den Haken und löschst sie. Der Eingang und der Import-Ordner von peBs Assistent bleiben immer; leere Ordner der Struktur werden mit gelöscht und aus der Struktur ausgetragen – die anderen peBs-Integrationen sehen dort dann nicht mehr nach. Der Lauf lässt sich rückgängig machen (die Ordner entstehen neu und werden wieder eingetragen). Ab 1.12 lässt sich die Suche auf bestimmte Ordner beschränken (Dienst „vorschau“ mit Modus „leer“ und „ordner“ – z. B. wenn Claude im Chat nur die durch einen Umzug leer gewordenen Ordner entfernt); die Vorschau zeigt dann „nur in: …“.",
         "<b>peBs Assistent bleibt aktuell (neu in 1.11):</b> Nach jedem Lauf, der Dateien verschiebt (Auflösen, Umbenennen/Verschieben, in den anderen Bereich, Rückgängig), meldet die Integration die neuen Wege an peBs Assistent (Dienst „pfade_umziehen“). Seine Dokumente zeigen dann auf den neuen Ort; bei Duplikaten auf die Datei, die behalten wurde.",
         "<b>In den anderen Bereich verschieben (neu in 1.10):</b> Claude kann im Chat Dateien und Ordner eintragen, die in den anderen Drive-Bereich wandern sollen – z. B. Haushaltsdokumente aus „Meine Dateien“ in den gemeinsamen Ordner (Dienst „wechsel_setzen“). Das Kästchen „In den anderen Bereich“ unter „Vorhandenes auflösen“ zeigt die Einträge; du berechnest die Vorschau, prüfst sie und startest „Jetzt … verschieben“ selbst. Schon vorhandene Dateien (gleicher Inhalt) kommen in den Ordner „_Duplikate“ des Bereichs, aus dem verschoben wird, leer gewordene Ordner werden entfernt, Ordner der Struktur bleiben stehen. Der Lauf steht in den Läufen und lässt sich rückgängig machen.",
         "<b>Von Claude einordnen lassen (neu in 1.8):</b> Sag Claude im Chat, dass es einordnen soll. Claude liest Ordner- und Dateinamen über Home Assistant (Dienste „daten“ und „dateien“), setzt je Ordner Art und Ziel und für einzelne Dateien ein festes Ziel – zu erkennen an „… mit festem Ziel“. Feste Ziele gelten vor der Empfehlung, auch wenn der Ordner sonst als Ganzes wandert. Du prüfst die Vorschau und startest „Jetzt auflösen“ selbst. „Feste Ziele verwerfen“ nimmt sie für einen Ordner wieder heraus; änderst du Art oder Ziel, bleiben sie.",
@@ -2894,6 +2894,7 @@
       const chips = [["mdi:folder-remove-outline", `${mz(anzahl, "leerer Ordner", "leere Ordner")} löschen`]];
       if (n.oberste && n.oberste !== anzahl) chips.push(["mdi:file-tree-outline", `davon ${mz(n.oberste, "oberster Ordner", "oberste Ordner")}`]);
       if (n.struktur) chips.push(["mdi:sitemap-outline", `${mz(n.struktur, "Ordner der Struktur", "Ordner der Struktur")} (werden ausgetragen)`]);
+      if ((v.nur || []).length) chips.push(["mdi:filter-outline", `nur in: ${v.nur.map((x) => esc(x)).join(", ")}`]);
       return `<div class="box"><div class="boxkopf"><ha-icon icon="mdi:clipboard-check-outline"></ha-icon>Vorschau · gilt bis ${esc(zeit(v.gueltig_bis))}</div>
         <div class="leise">Berechnet ${esc(zeit(v.erstellt))}. Gelöscht wird nur, was beim Löschen noch ganz leer ist.</div>
         <div class="chips">${chips.map(([i, t]) => `<span class="chip"><ha-icon icon="${i}"></ha-icon>${t}</span>`).join("")}</div>

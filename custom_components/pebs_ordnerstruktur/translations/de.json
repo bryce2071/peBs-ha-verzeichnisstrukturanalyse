@@ -171,6 +171,10 @@
         "modus": {
           "name": "Modus",
           "description": "aufloesen = Vorhandenes auflösen (Standard), umbau = umbenennen oder verschieben, wechsel = in den anderen Drive-Bereich verschieben, leer = leere Ordner entfernen."
+        },
+        "ordner": {
+          "name": "Nur in diesen Ordnern",
+          "description": "Nur bei Modus „leer“: sucht leere Ordner nur in diesen Ordnern (samt Unterordnern), Pfade relativ zum Bereich."
         }
       }
     },

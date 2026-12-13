@@ -1030,7 +1030,9 @@ class Ordnerstruktur:
         self._melden("daten")
         return {"eintraege": len(sauber), "nach": nach, "name": self.name(nach)}
 
-    async def async_vorschau(self, ziel: str, modus: str = "aufloesen") -> dict[str, Any]:
+    async def async_vorschau(self, ziel: str, modus: str = "aufloesen", ordner: list[str] | None = None
+                             ) -> dict[str, Any]:
+        """Vorschau berechnen; bei „leer“ beschränkt ``ordner`` die Suche auf diese Ordner (samt Unterordnern)."""
         ziel = self._ziel(ziel)
         if modus not in MODI:
             raise ServiceValidationError(f"Unbekannter Modus „{modus}“ (aufloesen, umbau, wechsel oder leer).")
@@ -1054,7 +1056,8 @@ class Ordnerstruktur:
                 raise ServiceValidationError("Es ist nichts zum Auflösen ausgewählt.")
             if not (zd.get("struktur") or {}).get("ordner"):
                 raise ServiceValidationError("Bitte zuerst die neue Struktur anlegen (OK).")
-        self._starten(ziel, "vorschau", partial(self._vorschau, ziel, modus))
+        nur = [str(o).strip().strip("/") for o in ordner or [] if str(o).strip().strip("/")] if modus == "leer" else []
+        self._starten(ziel, "vorschau", partial(self._vorschau, ziel, modus, nur))
         return {"gestartet": True, "modus": modus}
 
     async def async_aufloesen(self, ziel: str) -> dict[str, Any]:
@@ -1289,7 +1292,7 @@ class Ordnerstruktur:
 
     # ------------------------------------------------------------------ Vorschau
 
-    async def _vorschau(self, ziel: str, modus: str = "aufloesen") -> None:
+    async def _vorschau(self, ziel: str, modus: str = "aufloesen", nur: list[str] | None = None) -> None:
         zd = self.d["ziele"][ziel]
         liste = self._liste_fuer(ziel, modus)
         struktur = list((zd.get("struktur") or {}).get("ordner") or [])
@@ -1297,7 +1300,7 @@ class Ordnerstruktur:
         if modus == "wechsel":
             plan = await self._drive_wechsel_vorschau(ziel, liste, zeit)
         elif modus == "leer":
-            plan = await self._drive_leer_vorschau(ziel)
+            plan = await self._drive_leer_vorschau(ziel, nur)
         elif modus == "umbau":
             if ist_drive(ziel):
                 plan = await self._drive_umbau_vorschau(ziel, liste, zeit)
@@ -1331,7 +1334,7 @@ class Ordnerstruktur:
             "ziele": kappen(plan["ziele"]), "duplikate": kappen(plan["duplikate"]),
             "umbenannt": kappen(plan["umbenannt"]), "quarantaene": plan.get("quarantaene"),
             "nach": plan.get("nach"),
-            "leere": kappen(plan.get("leere") or []),
+            "leere": kappen(plan.get("leere") or []), "nur": plan.get("nur") or [],
             "geprueft": plan.get("geprueft", 0),
             "gueltig_bis": (dt_util.parse_datetime(plan["erstellt"]) + timedelta(minutes=VORSCHAU_GUELTIG_MIN)
                             ).isoformat(timespec="seconds") if plan.get("erstellt") else None,
@@ -1414,11 +1417,14 @@ class Ordnerstruktur:
                 schutz.add(imp[len(wurzel) + 1:])
         return schutz
 
-    async def _drive_leer_vorschau(self, ziel: str) -> dict[str, Any]:
-        """Vorschau „Leere Ordner entfernen“: alle Ordner ohne eine einzige Datei, tiefste zuerst."""
+    async def _drive_leer_vorschau(self, ziel: str, nur: list[str] | None = None) -> dict[str, Any]:
+        """Vorschau „Leere Ordner entfernen“: alle Ordner ohne eine einzige Datei, tiefste zuerst – mit ``nur`` bloß
+        in diesen Ordnern (samt Unterordnern)."""
         wurzel, _ein = await self._drive_einlesen(ziel)
         self._fortschritt(ziel, "Leere Ordner suchen")
         leere = await self._x(plan_drive.leere_ordner, wurzel, self._eingang_schutz(ziel))
+        if nur:
+            leere = [p for p in leere if any(liegt_in(p, n) for n in nur)]
         struktur = {o["pfad"].casefold() for o in ((self.d["ziele"][ziel].get("struktur") or {}).get("ordner") or [])}
         ops = [{"op": "aufraeumen", "pfad": p} for p in leere]
         oberste = [p for p in leere if not any(q != p and liegt_in(p, q) for q in leere)]
@@ -1427,7 +1433,7 @@ class Ordnerstruktur:
             "zahlen": {"schritte": len(ops), "dateien": 0, "aufgeloest": len(leere), "oberste": len(oberste),
                        "struktur": sum(1 for p in leere if p.casefold() in struktur)},
             "hinweise": [], "quellen": [], "ziele": [], "duplikate": [], "umbenannt": [], "quarantaene": None,
-            "leere": sorted(leere, key=str.casefold),
+            "leere": sorted(leere, key=str.casefold), "nur": list(nur or []),
         }
 
     async def _drive_umbau_vorschau(self, ziel: str, auftraege: list[dict[str, Any]], zeit: datetime

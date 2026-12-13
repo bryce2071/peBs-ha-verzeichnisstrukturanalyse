@@ -171,6 +171,10 @@
         "modus": {
           "name": "Mode",
           "description": "aufloesen = dissolve existing folders (default), umbau = rename or move, wechsel = move to the other Drive area, leer = remove empty folders."
+        },
+        "ordner": {
+          "name": "Only in these folders",
+          "description": "Mode “leer” only: looks for empty folders only inside these folders (including subfolders), paths relative to the area."
         }
       }
     },

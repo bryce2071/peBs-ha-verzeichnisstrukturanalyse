@@ -62,6 +62,10 @@ async def test_leere_ordner_entfernen_und_rueckgaengig() -> None:
         await k.async_leere_entfernen("drive")  # ohne Vorschau nicht
     with pytest.raises(ServiceValidationError):
         await k.async_vorschau("gmail", "leer")
+    await k.async_vorschau("drive", "leer", ["Alt"])  # nur in einem Ordner suchen
+    await _fertig(k, "drive")
+    v = k.d["ziele"]["drive"]["vorschau"]
+    assert v["leere"] == ["Alt", "Alt/Leer", "Alt/Leer/Tiefer"] and v["nur"] == ["Alt"]  # der Ordner selbst zählt mit
     await k.async_vorschau("drive", "leer")
     await _fertig(k, "drive")
     v = k.d["ziele"]["drive"]["vorschau"]

@@ -75,7 +75,8 @@ SCHEMA_ANLEGEN = vol.Schema({vol.Required("ziel"): _ZIEL, vol.Optional("ordner")
 SCHEMA_AUSWAHL = vol.Schema({vol.Required("ziel"): _ZIEL, vol.Required("auswahl"): vol.All(cv.ensure_list, [dict])})
 SCHEMA_UMBAU = vol.Schema({vol.Required("ziel"): _ZIEL, vol.Required("auftraege"): vol.All(cv.ensure_list, [dict])})
 SCHEMA_VORSCHAU = vol.Schema({vol.Required("ziel"): _ZIEL,
-                              vol.Optional("modus", default="aufloesen"): vol.In(["aufloesen", "umbau", "wechsel", "leer"])})
+                              vol.Optional("modus", default="aufloesen"): vol.In(["aufloesen", "umbau", "wechsel", "leer"]),
+                              vol.Optional("ordner"): vol.All(cv.ensure_list, [cv.string])})
 SCHEMA_WECHSEL = vol.Schema({vol.Required("ziel"): vol.In(list(DRIVE_ZIELE)),
                              vol.Required("eintraege"): vol.All(cv.ensure_list, [dict])})
 SCHEMA_WECHSELN = vol.Schema({vol.Required("ziel"): vol.In(list(DRIVE_ZIELE))})
@@ -130,7 +131,8 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         return await (await _admin(hass, call)).async_umbau_setzen(call.data["ziel"], call.data["auftraege"])
 
     async def _vorschau(call: ServiceCall) -> ServiceResponse:
-        return await (await _admin(hass, call)).async_vorschau(call.data["ziel"], call.data.get("modus", "aufloesen"))
+        return await (await _admin(hass, call)).async_vorschau(call.data["ziel"], call.data.get("modus", "aufloesen"),
+                                                               call.data.get("ordner"))
 
     async def _aufloesen(call: ServiceCall) -> ServiceResponse:
         return await (await _admin(hass, call)).async_aufloesen(call.data["ziel"])
