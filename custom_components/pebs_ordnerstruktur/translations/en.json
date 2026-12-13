@@ -170,7 +170,7 @@
         },
         "modus": {
           "name": "Mode",
-          "description": "aufloesen = dissolve existing folders (default), umbau = rename or move."
+          "description": "aufloesen = dissolve existing folders (default), umbau = rename or move, wechsel = move to the other Drive area."
         }
       }
     },
@@ -271,6 +271,30 @@
         "nur_unklar": {
           "name": "Unclear only",
           "description": "Only files the rules find no target for."
+        }
+      }
+    },
+    "wechsel_setzen": {
+      "name": "Other area – set entries",
+      "description": "Remembers which files or folders should move to the other Drive area (e.g. from My Files to the shared folder). Changes nothing yet; replaces the previous list.",
+      "fields": {
+        "ziel": {
+          "name": "Area",
+          "description": "Area to move from: drive (My Files) or gemeinsam."
+        },
+        "eintraege": {
+          "name": "Entries",
+          "description": "List with quelle (file or folder in this area) and ziel (folder in the other area, may be new). Structure folders themselves stay."
+        }
+      }
+    },
+    "wechseln": {
+      "name": "Move to the other area",
+      "description": "Runs the last computed preview (mode wechsel). Files that already exist go to the _Duplikate folder of the source area; emptied folders are removed, structure folders stay.",
+      "fields": {
+        "ziel": {
+          "name": "Area",
+          "description": "Area to move from: drive (My Files) or gemeinsam."
         }
       }
     }

@@ -37,6 +37,7 @@ from homeassistant.util import dt as dt_util
 
 from . import plan as plan_drive
 from . import plan_mail
+from . import plan_wechsel
 from .baum import Knoten, blatt, eltern_pfad, liegt_in, tiefe, verbinden
 from .const import (
     ALLE_ZIELE,
@@ -65,6 +66,7 @@ from .const import (
     STANDARD,
     VERSION,
     VORSCHAU_GUELTIG_MIN,
+    WECHSEL_MAX,
     WEBDAV_DOMAIN,
     ZIEL_NAMEN,
     art_von,
@@ -101,12 +103,13 @@ from .webdav import FehltWebDav, GibtEsSchon, WebDav, WebDavFehler, ZugangFehler
 _LOGGER = logging.getLogger(__name__)
 
 ARTEN = ("zusammen", "unterordner", "je_datei", "bleibt")
-MODI = ("aufloesen", "umbau")
+MODI = ("aufloesen", "umbau", "wechsel")
 LAUF_TITEL = {
     "ueberlegen": "Struktur überlegt",
     "anlegen": "Struktur angelegt",
     "aufloesen": "Aufgelöst",
     "umbau": "Umbenannt/verschoben",
+    "wechsel": "In anderen Bereich verschoben",
     "rueckgaengig": "Rückgängig gemacht",
     "duplikate_loeschen": "Duplikate gelöscht",
 }
@@ -117,6 +120,7 @@ JOB_TITEL = {
     "vorschau": "Vorschau berechnen",
     "aufloesen": "Auflösen",
     "umbau": "Umbenennen/verschieben",
+    "wechsel": "In anderen Bereich verschieben",
     "rueckgaengig": "Rückgängig machen",
     "duplikate_loeschen": "Duplikate löschen",
 }
@@ -271,6 +275,15 @@ class Ordnerstruktur:
         return WebDav(session, str(d.get("url") or ""), str(d.get("username") or ""), str(d.get("password") or ""),
                       wurzel)
 
+    def _webdav_server(self) -> WebDav:
+        """Zugang ohne Bereichswurzel – erreicht beide Drive-Bereiche (Pfade relativ zur Wurzel des WebDAV-Servers)."""
+        e = self._eintrag(WEBDAV_DOMAIN, self.opt.get(CONF_WEBDAV))
+        if e is None:
+            raise ServiceValidationError("Keine WebDAV-Integration gefunden – Synology Drive ist nicht eingerichtet.")
+        d = dict(e.data or {})
+        session = async_get_clientsession(self.hass, verify_ssl=bool(d.get("verify_ssl", True)))
+        return WebDav(session, str(d.get("url") or ""), str(d.get("username") or ""), str(d.get("password") or ""), "")
+
     def _gmail(self) -> GmailKonto:
         e = self._eintrag(IMAP_DOMAIN, self.opt.get(CONF_IMAP))
         if e is None:
@@ -364,6 +377,8 @@ class Ordnerstruktur:
 
     def _liste_fuer(self, ziel: str, modus: str) -> list[dict[str, Any]]:
         zd = self.d["ziele"][ziel]
+        if modus == "wechsel":
+            return list(zd.get("wechsel") or [])
         return list(zd.get("umbau") or []) if modus == "umbau" else list(zd.get("auswahl") or [])
 
     def _vorschau_gueltig(self, ziel: str, modus: str | None = None) -> bool:
@@ -389,6 +404,8 @@ class Ordnerstruktur:
                 "wurzel": self.wurzel(ziel) if ist_drive(ziel) else None,
                 "vorschlag": zd["vorschlag"], "struktur": zd["struktur"], "auswahl": zd["auswahl"],
                 "umbau": zd.get("umbau") or [],
+                "wechsel": zd.get("wechsel") or [],
+                "andere": self.andere(ziel), "andere_name": self.name(self.andere(ziel)) if self.andere(ziel) else None,
                 "vorschau": zd["vorschau"] if self._vorschau_gueltig(ziel) else None,
                 "fehler": zd["fehler"], "job": self.job.get(ziel), "bestand": self.bestand.get(ziel),
                 "auffang": unklares_pfad(ref, art_von(ziel)) if ref else None,
@@ -422,6 +439,7 @@ class Ordnerstruktur:
             "auswahl": len(_aktiv(zd.get("auswahl") or [])),
             "bleibt": len(zd.get("auswahl") or []) - len(_aktiv(zd.get("auswahl") or [])),
             "umbau": len(zd.get("umbau") or []),
+            "wechsel": len(zd.get("wechsel") or []),
             "letzter_lauf": letzter.get("titel") if letzter else None,
             "letzter_lauf_zeit": letzter.get("ende") or letzter.get("start") if letzter else None,
             "letzter_lauf_status": letzter.get("status") if letzter else None,
@@ -668,7 +686,7 @@ class Ordnerstruktur:
             lauf["status"] = "teilweise" if fehler else "fertig"
         lauf["text"] = text or lauf.get("text") or ""
         lauf["zahlen"] = zahlen or lauf.get("zahlen") or {}
-        if (rueckgaengig and lauf.get("art") in ("anlegen", "aufloesen", "umbau")
+        if (rueckgaengig and lauf.get("art") in ("anlegen", "aufloesen", "umbau", "wechsel")
                 and any(e.get("ok") and e["op"] != "aufraeumen" and (e["op"] not in ("ordner", "label") or e.get("neu"))
                         for e in protokoll)):
             lauf["rueckgaengig"] = "moeglich"
@@ -960,12 +978,63 @@ class Ordnerstruktur:
         self._melden("daten")
         return {"auftraege": len(sauber)}
 
+    def andere(self, ziel: str) -> str | None:
+        """Der andere Drive-Bereich (für „In den anderen Bereich verschieben“), wenn beide eingerichtet sind."""
+        if not ist_drive(ziel):
+            return None
+        nach = GEMEINSAM if ziel == DRIVE else DRIVE
+        return nach if self.wurzel(ziel) and self.wurzel(nach) else None
+
+    async def async_wechsel_setzen(self, ziel: str, eintraege: list[dict[str, Any]]) -> dict[str, Any]:
+        """Was in den anderen Drive-Bereich wandern soll: {quelle, ziel} – ``quelle`` Datei oder Ordner hier,
+        ``ziel`` Ordner im anderen Bereich (auch neu). Ordner der angelegten Struktur bleiben stehen, ihr Inhalt darf
+        wandern. Ersetzt die bisherige Liste (leere Liste = nichts)."""
+        ziel = self._ziel(ziel)
+        nach = self.andere(ziel)
+        if not nach:
+            raise ServiceValidationError("Dafür müssen beide Drive-Bereiche eingerichtet sein (Einstellungen: zweiter "
+                                         "Drive-Ordner).")
+        struktur = [e["pfad"] for e in ((self.d["ziele"][ziel].get("struktur") or {}).get("ordner") or [])]
+        sauber: list[dict[str, Any]] = []
+        gesehen: set[str] = set()
+        for roh in eintraege or []:
+            if not isinstance(roh, dict):
+                raise ServiceValidationError("Jeder Eintrag braucht „quelle“ und „ziel“.")
+            quelle = sauberer_pfad(str(roh.get("quelle") or ""), DRIVE)
+            if not quelle or quelle == ".":
+                raise ServiceValidationError("Ein Eintrag hat keine Quelle.")
+            self._quelle_pruefen(ziel, quelle)
+            if any(liegt_in(s, quelle) for s in struktur):
+                raise ServiceValidationError(f"„{quelle}“ ist ein Ordner der Struktur oder enthält welche – die "
+                                             "bleiben stehen; ihr Inhalt (Dateien, Unterordner) darf wandern.")
+            zielpfad = self._zielpfad(nach, roh.get("ziel"), quelle)
+            if quelle.casefold() in gesehen:
+                continue
+            gesehen.add(quelle.casefold())
+            sauber.append({"quelle": quelle, "ziel": zielpfad})
+        if len(sauber) > WECHSEL_MAX:
+            raise ServiceValidationError(f"Höchstens {WECHSEL_MAX} Einträge auf einmal.")
+        # liegt eine Quelle in einer anderen, wandert sie mit dieser – doppelt eintragen braucht es nicht
+        self.d["ziele"][ziel]["wechsel"] = sauber
+        self._plan_verwerfen(ziel, "wechsel")
+        self._speichern()
+        self._melden("daten")
+        return {"eintraege": len(sauber), "nach": nach, "name": self.name(nach)}
+
     async def async_vorschau(self, ziel: str, modus: str = "aufloesen") -> dict[str, Any]:
         ziel = self._ziel(ziel)
         if modus not in MODI:
-            raise ServiceValidationError(f"Unbekannter Modus „{modus}“ (aufloesen oder umbau).")
+            raise ServiceValidationError(f"Unbekannter Modus „{modus}“ (aufloesen, umbau oder wechsel).")
         zd = self.d["ziele"][ziel]
-        if modus == "umbau":
+        if modus == "wechsel":
+            nach = self.andere(ziel)
+            if not nach:
+                raise ServiceValidationError("Dafür müssen beide Drive-Bereiche eingerichtet sein.")
+            if not zd.get("wechsel"):
+                raise ServiceValidationError("Es ist nichts zum Verschieben in den anderen Bereich eingetragen.")
+            if self.job.get(nach):
+                raise ServiceValidationError(f"In {self.name(nach)} läuft gerade etwas – bitte kurz warten.")
+        elif modus == "umbau":
             if not zd.get("umbau"):
                 raise ServiceValidationError("Es ist nichts zum Umbenennen oder Verschieben eingetragen.")
         else:
@@ -990,6 +1059,17 @@ class Ordnerstruktur:
             raise ServiceValidationError("Bitte zuerst die Vorschau zum Umbenennen/Verschieben berechnen – sie gilt "
                                          "eine Stunde und nur für die Aufträge, für die sie berechnet wurde.")
         self._starten(ziel, "umbau", partial(self._ausfuehren, ziel, "umbau"))
+        return {"gestartet": True}
+
+    async def async_wechseln(self, ziel: str) -> dict[str, Any]:
+        ziel = self._ziel(ziel)
+        if not self._vorschau_gueltig(ziel, "wechsel"):
+            raise ServiceValidationError("Bitte zuerst die Vorschau zum Verschieben in den anderen Bereich berechnen – "
+                                         "sie gilt eine Stunde und nur für die Einträge, für die sie berechnet wurde.")
+        nach = (self.plaene.get(ziel) or {}).get("nach")
+        if nach and self.job.get(nach):
+            raise ServiceValidationError(f"In {self.name(nach)} läuft gerade etwas – bitte kurz warten.")
+        self._starten(ziel, "wechsel", partial(self._ausfuehren, ziel, "wechsel"))
         return {"gestartet": True}
 
     async def async_rueckgaengig(self, lauf_id: str) -> dict[str, Any]:
@@ -1193,7 +1273,9 @@ class Ordnerstruktur:
         liste = self._liste_fuer(ziel, modus)
         struktur = list((zd.get("struktur") or {}).get("ordner") or [])
         zeit = _jetzt()
-        if modus == "umbau":
+        if modus == "wechsel":
+            plan = await self._drive_wechsel_vorschau(ziel, liste, zeit)
+        elif modus == "umbau":
             if ist_drive(ziel):
                 plan = await self._drive_umbau_vorschau(ziel, liste, zeit)
             else:
@@ -1206,6 +1288,8 @@ class Ordnerstruktur:
         plan["modus"] = modus
         plan["auswahl_hash"] = _auswahl_hash(liste)
         await self._bestand_neu(ziel)
+        if modus == "wechsel" and plan.get("nach"):
+            await self._bestand_neu(plan["nach"])
         # das Einlesen kann Auswahl oder Aufträge kürzen (Ordner weg) – dann gilt der Plan für die gekürzte Liste
         if _auswahl_hash(self._liste_fuer(ziel, modus)) != plan["auswahl_hash"]:
             plan["hinweise"].insert(0, "Ein Teil der Auswahl gibt es nicht mehr – bitte die Vorschau prüfen.")
@@ -1223,6 +1307,7 @@ class Ordnerstruktur:
             "quellen": [{**q, "ziele": q["ziele"][:12]} for q in plan["quellen"]],
             "ziele": kappen(plan["ziele"]), "duplikate": kappen(plan["duplikate"]),
             "umbenannt": kappen(plan["umbenannt"]), "quarantaene": plan.get("quarantaene"),
+            "nach": plan.get("nach"),
             "geprueft": plan.get("geprueft", 0),
             "gueltig_bis": (dt_util.parse_datetime(plan["erstellt"]) + timedelta(minutes=VORSCHAU_GUELTIG_MIN)
                             ).isoformat(timespec="seconds") if plan.get("erstellt") else None,
@@ -1267,6 +1352,30 @@ class Ordnerstruktur:
         plan["hinweise"] = hinweise[:20] + plan["hinweise"]
         plan["geprueft"] = len(pruefsummen)
         self._genutzt_hinweise(ziel, plan, [a["quelle"] for a in _aktiv(auswahl)])
+        return plan
+
+    async def _drive_wechsel_vorschau(self, ziel: str, eintraege: list[dict[str, Any]], zeit: datetime
+                                      ) -> dict[str, Any]:
+        nach = self.andere(ziel)
+        if not nach:
+            raise ServiceValidationError("Dafür müssen beide Drive-Bereiche eingerichtet sein.")
+        quelle, _ein = await self._drive_einlesen(ziel)
+        self._fortschritt(ziel, f"{self.name(nach)} einlesen")
+        zielbaum, _ein2 = await self._drive_einlesen(nach)
+        await self._bestand_neu(nach)
+        q_dateien = plan_wechsel.wechsel_dateien(quelle, eintraege)
+        z_dateien = plan_wechsel.bereich_dateien(zielbaum)
+        kq, kz = plan_wechsel.pruefkandidaten(q_dateien, z_dateien)
+        pruef_q, hinweise = await self._pruefsummen(ziel, kq, q_dateien, {})
+        pruef_z, hinweise2 = await self._pruefsummen(nach, kz, {}, z_dateien)
+        self._fortschritt(ziel, "Plan berechnen")
+        geschuetzt = {e["pfad"] for e in ((self.d["ziele"][ziel].get("struktur") or {}).get("ordner") or [])}
+        plan = await self._x(plan_wechsel.planen, quelle, zielbaum, eintraege, self.wurzel(ziel), self.wurzel(nach),
+                             pruef_q, pruef_z, zeit.strftime("%Y-%m-%d %H%M"), geschuetzt)
+        plan["nach"] = nach
+        plan["hinweise"] = (hinweise + hinweise2)[:20] + plan["hinweise"]
+        plan["geprueft"] = len(pruef_q) + len(pruef_z)
+        self._genutzt_hinweise(ziel, plan, [e["quelle"] for e in eintraege])
         return plan
 
     async def _drive_umbau_vorschau(self, ziel: str, auftraege: list[dict[str, Any]], zeit: datetime
@@ -1339,7 +1448,11 @@ class Ordnerstruktur:
         plan = self.plaene.pop(ziel)
         lauf = self._lauf_beginnen(ziel, art)
         lauf["auswahl"] = [{"quelle": q["quelle"], "ziel": q["ziel"], "art": q["art"]} for q in plan["quellen"]]
-        if ist_drive(ziel):
+        if art == "wechsel":
+            lauf["nach"] = plan.get("nach")
+            lauf["quarantaene"] = plan.get("quarantaene")
+            protokoll = await self._drive_ausfuehren(ziel, plan["ops"], lauf, dav=self._webdav_server())
+        elif ist_drive(ziel):
             lauf["quarantaene"] = plan.get("quarantaene")
             protokoll = await self._drive_ausfuehren(ziel, plan["ops"], lauf)
         else:
@@ -1363,7 +1476,31 @@ class Ordnerstruktur:
         await self._nachher_einlesen(ziel)
         if art == "umbau" and ist_drive(ziel):
             self._struktur_nachziehen(ziel, lauf)
-        await self._lauf_beenden(ziel, self._text(ziel, zahlen, art), zahlen, rueckgaengig=True)
+        if art == "wechsel":
+            nach = plan.get("nach")
+            if nach:
+                await self._nachher_einlesen(nach)
+            baum = self._baum.get(ziel)
+            if isinstance(baum, tuple):  # Erledigtes aus der Liste nehmen
+                zd["wechsel"] = [e for e in zd.get("wechsel") or [] if plan_wechsel.finden(baum[0], e["quelle"])[0]]
+            text = self._text_wechsel(nach, zahlen)
+        else:
+            text = self._text(ziel, zahlen, art)
+        await self._lauf_beenden(ziel, text, zahlen, rueckgaengig=True)
+
+    def _text_wechsel(self, nach: str | None, z: dict[str, Any]) -> str:
+        teile = [f"{_mz(z.get('dateien', 0), 'Datei', 'Dateien')} nach „{self.name(nach) if nach else '?'}“ verschoben"]
+        if z.get("ordner_ganz"):
+            teile.append(f"davon {_mz(z['ordner_ganz'], 'Ordner', 'Ordner')} als Ganzes")
+        if z.get("duplikate"):
+            teile.append(f"{_mz(z['duplikate'], 'Duplikat', 'Duplikate')} aussortiert")
+        if z.get("aufgeloest"):
+            teile.append(f"{_mz(z['aufgeloest'], 'leerer Ordner', 'leere Ordner')} entfernt")
+        if z.get("umbenannt"):
+            teile.append(f"{z['umbenannt']} umbenannt")
+        if z.get("fehler"):
+            teile.append(f"{z['fehler']} Fehler")
+        return " · ".join(teile)
 
     @staticmethod
     def _zahlen(ziel: str, protokoll: list[dict[str, Any]]) -> dict[str, Any]:
@@ -1437,9 +1574,9 @@ class Ordnerstruktur:
         except (WebDavFehler, GmailFehler) as err:
             _LOGGER.warning("%s: Neu einlesen nach dem Lauf fehlgeschlagen: %s", NAME, err)
 
-    async def _drive_ausfuehren(self, ziel: str, ops: list[dict[str, Any]], lauf: dict[str, Any]
-                                ) -> list[dict[str, Any]]:
-        dav = self._webdav(ziel)
+    async def _drive_ausfuehren(self, ziel: str, ops: list[dict[str, Any]], lauf: dict[str, Any],
+                                dav: WebDav | None = None) -> list[dict[str, Any]]:
+        dav = dav or self._webdav(ziel)
         protokoll = self._protokoll[ziel]
         for i, op in enumerate(ops):
             if self._abbruch.get(ziel):
@@ -1550,7 +1687,8 @@ class Ordnerstruktur:
         lauf["von_lauf"] = alt["id"]
         if ist_drive(ziel):
             ops = plan_drive.umkehren(protokoll)
-            ergebnis = await self._drive_ausfuehren(ziel, ops, lauf)
+            dav = self._webdav_server() if alt["art"] == "wechsel" else None
+            ergebnis = await self._drive_ausfuehren(ziel, ops, lauf, dav=dav)
         else:
             ops = plan_mail.umkehren(protokoll)
             ergebnis = await self._gmail_ausfuehren(ops, lauf)
@@ -1561,6 +1699,8 @@ class Ordnerstruktur:
                 self.d["ziele"][ziel]["struktur"] = alt.get("struktur_vorher")
         zahlen = self._zahlen(ziel, ergebnis)
         await self._nachher_einlesen(ziel)
+        if alt["art"] == "wechsel" and alt.get("nach"):
+            await self._nachher_einlesen(alt["nach"])
         if lauf.get("status") != "abgebrochen" and alt["art"] == "umbau" and ist_drive(ziel):
             self._struktur_zurueck(ziel, alt)
         fehler = zahlen.get("fehler") or 0

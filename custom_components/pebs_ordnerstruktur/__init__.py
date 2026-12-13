@@ -42,6 +42,9 @@ from .const import (
     DIENST_UEBERLEGEN,
     DIENST_UMBAU,
     DIENST_UMBAUEN,
+    DIENST_WECHSEL_SETZEN,
+    DIENST_WECHSELN,
+    DRIVE_ZIELE,
     DIENST_VORSCHAU,
     DIENST_VORSCHLAG,
     DOMAIN,
@@ -71,7 +74,10 @@ SCHEMA_ANLEGEN = vol.Schema({vol.Required("ziel"): _ZIEL, vol.Optional("ordner")
 SCHEMA_AUSWAHL = vol.Schema({vol.Required("ziel"): _ZIEL, vol.Required("auswahl"): vol.All(cv.ensure_list, [dict])})
 SCHEMA_UMBAU = vol.Schema({vol.Required("ziel"): _ZIEL, vol.Required("auftraege"): vol.All(cv.ensure_list, [dict])})
 SCHEMA_VORSCHAU = vol.Schema({vol.Required("ziel"): _ZIEL,
-                              vol.Optional("modus", default="aufloesen"): vol.In(["aufloesen", "umbau"])})
+                              vol.Optional("modus", default="aufloesen"): vol.In(["aufloesen", "umbau", "wechsel"])})
+SCHEMA_WECHSEL = vol.Schema({vol.Required("ziel"): vol.In(list(DRIVE_ZIELE)),
+                             vol.Required("eintraege"): vol.All(cv.ensure_list, [dict])})
+SCHEMA_WECHSELN = vol.Schema({vol.Required("ziel"): vol.In(list(DRIVE_ZIELE))})
 SCHEMA_LAUF = vol.Schema({vol.Required("lauf"): cv.string})
 SCHEMA_ABLAGEORTE = vol.Schema({vol.Optional("themen"): vol.All(cv.ensure_list, [cv.string]),
                                 vol.Optional("ziel"): vol.In(list(DRIVE_ZIELE)),
@@ -131,6 +137,12 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     async def _umbauen(call: ServiceCall) -> ServiceResponse:
         return await (await _admin(hass, call)).async_umbauen(call.data["ziel"])
 
+    async def _wechsel_setzen(call: ServiceCall) -> ServiceResponse:
+        return await (await _admin(hass, call)).async_wechsel_setzen(call.data["ziel"], call.data["eintraege"])
+
+    async def _wechseln(call: ServiceCall) -> ServiceResponse:
+        return await (await _admin(hass, call)).async_wechseln(call.data["ziel"])
+
     async def _rueckgaengig(call: ServiceCall) -> ServiceResponse:
         return await (await _admin(hass, call)).async_rueckgaengig(call.data["lauf"])
 
@@ -165,6 +177,8 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     anmelden(DIENST_VORSCHAU, _vorschau, SCHEMA_VORSCHAU, optional)
     anmelden(DIENST_AUFLOESEN, _aufloesen, SCHEMA_ZIEL, optional)
     anmelden(DIENST_UMBAUEN, _umbauen, SCHEMA_ZIEL, optional)
+    anmelden(DIENST_WECHSEL_SETZEN, _wechsel_setzen, SCHEMA_WECHSEL, optional)
+    anmelden(DIENST_WECHSELN, _wechseln, SCHEMA_WECHSELN, optional)
     anmelden(DIENST_RUECKGAENGIG, _rueckgaengig, SCHEMA_LAUF, optional)
     anmelden(DIENST_DUPLIKATE_LOESCHEN, _duplikate, SCHEMA_LAUF, optional)
     anmelden(DIENST_ABBRECHEN, _abbrechen, SCHEMA_ZIEL, optional)

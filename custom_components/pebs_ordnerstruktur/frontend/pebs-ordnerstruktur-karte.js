@@ -20,7 +20,7 @@
  */
 (() => {
   const TAG = "pebs-ordnerstruktur-karte";
-  const VERSION = "1.9.2";
+  const VERSION = "1.10.0";
   const HERKUNFT = "peBs Ordnerstruktur";
   if (customElements.get(TAG)) return;
 
@@ -32,7 +32,7 @@
   const ICON_AUF = "mdi:chevron-double-up";
   const LAUF_ICON = {
     ueberlegen: "mdi:lightbulb-on-outline", anlegen: "mdi:folder-plus-outline", aufloesen: "mdi:folder-move-outline",
-    umbau: "mdi:folder-swap-outline", rueckgaengig: "mdi:undo-variant", duplikate_loeschen: "mdi:delete-sweep-outline",
+    umbau: "mdi:folder-swap-outline", wechsel: "mdi:folder-arrow-right-outline", rueckgaengig: "mdi:undo-variant", duplikate_loeschen: "mdi:delete-sweep-outline",
   };
   const AENDERNDE_LAEUFE = ["anlegen", "aufloesen", "umbau", "rueckgaengig"];
   const EINGABEN = ["namefeld", "zielpfad", "umb_name", "umb_ort", "umb_ort_alle"];
@@ -2111,6 +2111,8 @@
       else if (a === "aufloesen") this._aufloesen(z);
       else if (a === "vorschau_umbau") this._vorschauUmbau(z);
       else if (a === "umbauen") this._umbauen(z);
+      else if (a === "vorschau_wechsel") this._vorschauWechsel(z);
+      else if (a === "wechseln") this._wechseln(z);
       else if (a === "umb_leeren") { this._umb[z] = new Map(); this._umbauSpeichern(z); this._render(); }
       else if (a === "umb_alle") this._umbAlle(z);
       else if (a === "abbrechen") this._dienst("abbrechen", { ziel: z }, "Wird nach dem aktuellen Schritt angehalten …");
@@ -2334,6 +2336,34 @@
       await this._dienst("umbauen", { ziel: z }, `${this._name(z)}: Umbenennen/Verschieben läuft …`);
     }
 
+    async _vorschauWechsel(z) {
+      this._bestaetigt[z] = false;
+      this._offen.add("s2");
+      await this._dienst("vorschau", { ziel: z, modus: "wechsel" }, "Vorschau wird berechnet …");
+    }
+
+    async _wechseln(z) {
+      if (!this._bestaetigt[z]) return;
+      this._bestaetigt[z] = false;
+      const nach = this._d?.ziele?.[z]?.andere_name || "den anderen Bereich";
+      await this._dienst("wechseln", { ziel: z }, `${this._name(z)}: Verschieben nach „${nach}“ läuft …`);
+    }
+
+    // Kästchen „In den anderen Bereich“: Einträge (von Claude im Chat gesetzt), Vorschau und Ausführen
+    _wechselHtml(z, zd) {
+      if (z === "gmail" || !zd.andere) return "";
+      const liste = zd.wechsel || [];
+      const v = zd.vorschau && zd.vorschau.modus === "wechsel" ? this._vorschauHtml(z, zd) : "";
+      if (!liste.length && !v) return "";
+      const job = !!zd.job;
+      const zeilen = liste.slice(0, 50).map((e) => `<li><ha-icon icon="mdi:arrow-right" class="grau"></ha-icon><span style="flex:1">${esc(e.quelle)} <span class="leise">→ ${esc(e.ziel)}</span></span></li>`).join("");
+      return `<div class="box"><div class="boxkopf"><ha-icon icon="mdi:folder-arrow-right-outline"></ha-icon>In den anderen Bereich: nach „${esc(zd.andere_name)}“</div>
+        <div class="leise">${mz(liste.length, "Eintrag", "Einträge")}, eingetragen von Claude im Chat. Die Vorschau ändert noch nichts. Schon vorhandene Dateien (gleicher Inhalt) kommen hier in den Ordner „_Duplikate“, leer gewordene Ordner werden entfernt, Ordner der Struktur bleiben stehen.</div>
+        ${liste.length ? `<details class="mehr" data-k="d:${z}:wechsel" ${this._offen.has(`d:${z}:wechsel`) ? "open" : ""}><summary><ha-icon icon="mdi:chevron-right"></ha-icon>Einträge – ${zahl(liste.length)}</summary><div><ul class="liste">${zeilen}</ul>${liste.length > 50 ? `<div class="leise">… und ${zahl(liste.length - 50)} weitere.</div>` : ""}</div></details>` : ""}
+        <div class="knoepfe"><button class="knopf haupt" data-a="vorschau_wechsel" data-z="${z}" ${job || !liste.length ? "disabled" : ""}><ha-icon icon="mdi:clipboard-search-outline"></ha-icon>Vorschau berechnen${liste.length ? ` (${zahl(liste.length)})` : ""}</button></div>
+        ${v}</div>`;
+    }
+
     async _protokollLaden(id) {
       try {
         this._protokolle[id] = { laedt: true };
@@ -2459,6 +2489,7 @@
         "Unterordner gehen mit, wenn du den Oberordner wählst. Zugeklappte Ordner zeigen, wie viel darin angehakt ist.",
         "„Alle sicheren Empfehlungen anhaken“ hakt nur oberste Ordner mit sicherer Empfehlung an.",
         "<b>Vorschau berechnen</b> liest die Auswahl frisch ein, prüft auf Duplikate und zeigt, was passiert. Sie gilt eine Stunde und nur für genau diese Auswahl. Erst nach dem Häkchen „Ich habe die Vorschau geprüft“ geht „Jetzt auflösen“.",
+        "<b>In den anderen Bereich verschieben (neu in 1.10):</b> Claude kann im Chat Dateien und Ordner eintragen, die in den anderen Drive-Bereich wandern sollen – z. B. Haushaltsdokumente aus „Meine Dateien“ in den gemeinsamen Ordner (Dienst „wechsel_setzen“). Das Kästchen „In den anderen Bereich“ unter „Vorhandenes auflösen“ zeigt die Einträge; du berechnest die Vorschau, prüfst sie und startest „Jetzt … verschieben“ selbst. Schon vorhandene Dateien (gleicher Inhalt) kommen in den Ordner „_Duplikate“ des Bereichs, aus dem verschoben wird, leer gewordene Ordner werden entfernt, Ordner der Struktur bleiben stehen. Der Lauf steht in den Läufen und lässt sich rückgängig machen.",
         "<b>Von Claude einordnen lassen (neu in 1.8):</b> Sag Claude im Chat, dass es einordnen soll. Claude liest Ordner- und Dateinamen über Home Assistant (Dienste „daten“ und „dateien“), setzt je Ordner Art und Ziel und für einzelne Dateien ein festes Ziel – zu erkennen an „… mit festem Ziel“. Feste Ziele gelten vor der Empfehlung, auch wenn der Ordner sonst als Ganzes wandert. Du prüfst die Vorschau und startest „Jetzt auflösen“ selbst. „Feste Ziele verwerfen“ nimmt sie für einen Ordner wieder heraus; änderst du Art oder Ziel, bleiben sie.",
         "Unter der Liste (Empfehlungen der obersten Ordner) und unter der Vorschau: <b>Kopieren</b>, <b>Teilen</b>, <b>Als Aufgabe</b> und <b>Claude fragen</b>.",
       ]);
@@ -2699,7 +2730,7 @@
         ${gezeigt >= max ? `<div class="knoepfe"><button class="knopf klein" data-a="mehr" data-k="${seitenKey}">Weitere anzeigen</button></div>` : ""}
         <div class="knoepfe"><button class="knopf haupt" data-a="vorschau" data-z="${z}" ${job || !aktiv ? "disabled" : ""}><ha-icon icon="mdi:clipboard-search-outline"></ha-icon>Vorschau berechnen${aktiv ? ` (${zahl(aktiv)})` : ""}</button></div>
         <div class="leise">Die Vorschau ändert noch nichts. ${gmail ? "Doppelte Mails kommen in den Gmail-Papierkorb (30 Tage)." : "Duplikate kommen in den Ordner „_Duplikate“."} Jeder Lauf lässt sich rückgängig machen.</div>
-        ${vorschau}`;
+        ${vorschau}${this._wechselHtml(z, zd)}`;
     }
 
     _umbauHtml(z, zd) {
@@ -2768,6 +2799,8 @@
       const v = zd.vorschau;
       const gmail = z === "gmail";
       const umbau = v.modus === "umbau";
+      const wechsel = v.modus === "wechsel";
+      const nach = wechsel ? (zd.andere_name || "den anderen Bereich") : "";
       const n = v.zahlen || {};
       const [eins, viele] = gmail ? ["Label", "Labels"] : ["Ordner", "Ordner"];
       const chips = [];
@@ -2777,6 +2810,10 @@
         if (auftraege) chips.push(["mdi:folder-swap-outline", `${mz(auftraege, eins, viele)} umbenennen bzw. verschieben`]);
         if (zusammen) chips.push(["mdi:call-merge", `${mz(zusammen, eins, viele)} zusammenführen`]);
         if (n.dateien) chips.push(["mdi:file-move-outline", gmail ? mz(n.dateien, "Mail verschieben", "Mails verschieben") : `${mz(n.dateien, "Datei", "Dateien")}${n.bytes ? ` (${groesse(n.bytes)})` : ""}`]);
+      } else if (wechsel) {
+        chips.push(["mdi:folder-arrow-right-outline", `${mz(n.dateien, "Datei", "Dateien")} nach „${esc(nach)}“${n.bytes ? ` (${groesse(n.bytes)})` : ""}`]);
+        if (n.ordner_ganz) chips.push(["mdi:folder-move-outline", `${mz(n.ordner_ganz, "Ordner wandert", "Ordner wandern")} als Ganzes`]);
+        if (n.aufgeloest) chips.push(["mdi:folder-remove-outline", `${mz(n.aufgeloest, "leerer Ordner", "leere Ordner")} entfernen`]);
       } else {
         chips.push(["mdi:file-move-outline", gmail ? mz(n.dateien, "Mail verschieben", "Mails verschieben") : `${mz(n.dateien, "Datei", "Dateien")} verschieben${n.bytes ? ` (${groesse(n.bytes)})` : ""}`]);
         chips.push(["mdi:folder-remove-outline", `${mz(n.aufgeloest, eins, viele)} auflösen`]);
@@ -2787,7 +2824,7 @@
       if (n.umbenannt && !(umbau && gmail)) chips.push(["mdi:rename-outline", `${mz(n.umbenannt, "Umbenennung", "Umbenennungen")} (gleicher Name)`]);
       const hinweise = (v.hinweise || []).map((h) => `<li><ha-icon icon="mdi:alert-outline" class="warn"></ha-icon>${esc(h)}</li>`).join("");
       const artNamen = { zusammen: "Inhalt übernehmen", unterordner: "als Unterordner", je_datei: gmail ? "jede Mail einzeln" : "jede Datei einzeln", bleibt: "so lassen",
-        umbenennen: "umbenennen", verschieben: "verschieben", zusammenfuehren: "zusammenführen" };
+        umbenennen: "umbenennen", verschieben: "verschieben", zusammenfuehren: "zusammenführen", wechsel: `nach „${nach}“` };
       const quellen = (v.quellen || []).map((q) => q.art === "bleibt"
         ? `<div class="zeile"><ha-icon icon="mdi:lock-outline" class="grau"></ha-icon>${esc(q.quelle)} <span class="marke">bleibt, wie ${gmail ? "es" : "er"} ist</span></div>`
         : `<details class="mehr" data-k="d:${z}:q:${esc(q.quelle)}" ${this._offen.has(`d:${z}:q:${q.quelle}`) ? "open" : ""}><summary><ha-icon icon="mdi:chevron-right"></ha-icon>${esc(q.quelle === "." ? "Dateien im Hauptordner" : q.quelle)} → ${esc(q.ziel || "einzeln")} <span class="marke">${artNamen[q.art] || q.art}</span>${q.dateien ? `<span class="marke">${mz(q.dateien, gmail ? "Mail" : "Datei", gmail ? "Mails" : "Dateien")}</span>` : ""}${q.duplikate ? `<span class="marke warn">${mz(q.duplikate, "Duplikat", "Duplikate")}</span>` : ""}</summary>
@@ -2798,12 +2835,14 @@
       const umb = (v.umbenannt || []).map((x) => `<li><ha-icon icon="mdi:rename-outline" class="grau"></ha-icon><span>${esc(x.von)} <span class="leise">→ ${esc(x.nach)}</span></span></li>`).join("");
       const ok = !!this._bestaetigt[z];
       const job = !!zd.job;
-      const wgVorschau = this._wg({ id: `${z}:vorschau:${v.erstellt}`, titel: `${this._name(z)}: Vorschau – ${umbau ? "umbenennen/verschieben" : "auflösen"}`,
+      const wgVorschau = this._wg({ id: `${z}:vorschau:${v.erstellt}`, titel: `${this._name(z)}: Vorschau – ${umbau ? "umbenennen/verschieben" : wechsel ? `nach „${nach}“ verschieben` : "auflösen"}`,
         text: PebsWeitergeben.text(`Berechnet ${zeit(v.erstellt)}, gilt bis ${zeit(v.gueltig_bis)}`, chips.map(([, t]) => t).join(" · "),
           (v.hinweise || []).map((h) => `Achtung: ${h}`),
           (v.quellen || []).map((q) => (q.art === "bleibt" ? `${q.quelle}: bleibt, wie ${gmail ? "es" : "er"} ist`
             : `${q.quelle === "." ? "Dateien im Hauptordner" : q.quelle} → ${q.ziel || "einzeln"} (${artNamen[q.art] || q.art}${q.dateien ? `, ${mz(q.dateien, gmail ? "Mail" : "Datei", gmail ? "Mails" : "Dateien")}` : ""}${q.duplikate ? `, ${mz(q.duplikate, "Duplikat", "Duplikate")}` : ""})`))) });
-      const bestaetigung = umbau
+      const bestaetigung = wechsel
+        ? `Ich habe die Vorschau geprüft. Dateien wandern nach „${esc(nach)}“, schon vorhandene kommen hier in den Ordner „_Duplikate“, leer gewordene Ordner werden entfernt.`
+        : umbau
         ? `Ich habe die Vorschau geprüft. ${gmail ? "Labels werden umbenannt bzw. verschoben; beim Zusammenführen kommen doppelte Mails in den Papierkorb." : "Ordner werden umbenannt bzw. verschoben; beim Zusammenführen kommen Duplikate in den Ordner „_Duplikate“."}`
         : `Ich habe die Vorschau geprüft. ${gmail ? "Labels werden umsortiert, doppelte Mails kommen in den Papierkorb." : "Dateien werden verschoben, Duplikate kommen in den Ordner „_Duplikate“, leere alte Ordner werden gelöscht."}`;
       return `<div class="box"><div class="boxkopf"><ha-icon icon="mdi:clipboard-check-outline"></ha-icon>Vorschau · gilt bis ${esc(zeit(v.gueltig_bis))}</div>
@@ -2815,7 +2854,7 @@
         ${umb ? `<details class="mehr" data-k="d:${z}:umb" ${this._offen.has(`d:${z}:umb`) ? "open" : ""}><summary><ha-icon icon="mdi:chevron-right"></ha-icon>Umbenannt (gleicher Name, anderer Inhalt) – ${zahl(n.umbenannt)}</summary><div><ul class="liste">${umb}</ul></div></details>` : ""}
         ${wgVorschau}
         <label class="haken"><input type="checkbox" data-a="bestaetigt" data-z="${z}" ${ok ? "checked" : ""}><span>${bestaetigung}</span></label>
-        <div class="knoepfe"><button class="knopf haupt" data-a="${umbau ? "umbauen" : "aufloesen"}" data-z="${z}" ${ok && !job ? "" : "disabled"}><ha-icon icon="${umbau ? "mdi:folder-swap-outline" : "mdi:folder-move-outline"}"></ha-icon>${umbau ? "Jetzt umbenennen/verschieben" : "Jetzt auflösen"}</button></div></div>`;
+        <div class="knoepfe"><button class="knopf haupt" data-a="${wechsel ? "wechseln" : umbau ? "umbauen" : "aufloesen"}" data-z="${z}" ${ok && !job ? "" : "disabled"}><ha-icon icon="${wechsel ? "mdi:folder-arrow-right-outline" : umbau ? "mdi:folder-swap-outline" : "mdi:folder-move-outline"}"></ha-icon>${wechsel ? `Jetzt nach „${esc(nach)}“ verschieben` : umbau ? "Jetzt umbenennen/verschieben" : "Jetzt auflösen"}</button></div></div>`;
     }
 
     // ------------------------------------------------------------ Läufe

@@ -98,6 +98,7 @@ vorschau:
           options:
             - aufloesen
             - umbau
+            - wechsel
 
 aufloesen:
   fields:
@@ -120,6 +121,30 @@ umbauen:
             - drive
             - gemeinsam
             - gmail
+
+wechsel_setzen:
+  fields:
+    ziel:
+      required: true
+      selector:
+        select:
+          options:
+            - drive
+            - gemeinsam
+    eintraege:
+      required: true
+      selector:
+        object:
+
+wechseln:
+  fields:
+    ziel:
+      required: true
+      selector:
+        select:
+          options:
+            - drive
+            - gemeinsam
 
 rueckgaengig:
   fields:

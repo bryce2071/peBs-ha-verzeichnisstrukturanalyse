@@ -52,6 +52,18 @@ Statt nach den Regeln kann Claude im Chat einordnen: Es liest Ordner und Dateina
 sonst als Ganzes wandert. In der Karte steht dann „… mit festem Ziel“; „Feste Ziele verwerfen“ nimmt sie heraus.
 Ausgeführt wird erst nach deiner geprüften Vorschau.
 
+### In den anderen Bereich verschieben (ab 1.10.0)
+
+Sind zwei Drive-Bereiche eingerichtet, kann Claude im Chat Dateien und Ordner eintragen, die in den anderen Bereich
+wandern sollen – z. B. Haushaltsdokumente aus „Meine Dateien“ in den gemeinsamen Ordner: `wechsel_setzen` mit
+`eintraege` (`{quelle, ziel}`: Datei oder Ordner hier, Zielordner im anderen Bereich, auch neu). Ordner der angelegten
+Struktur selbst bleiben stehen, ihr Inhalt darf wandern. `vorschau` mit `modus: wechsel` zeigt, was passiert: Ordner
+wandern als Ganzes, wenn es sie im Ziel noch nicht gibt, sonst Datei für Datei; gleicher Name mit anderem Inhalt
+bekommt „(2)“; schon im anderen Bereich vorhandene Dateien (gleiche Prüfsumme) kommen in den Ordner `_Duplikate` des
+Bereichs, aus dem verschoben wird; leer gewordene Ordner werden entfernt. `wechseln` führt die Vorschau aus – der Lauf
+steht in den Läufen und lässt sich rückgängig machen. In der Karte zeigt das Kästchen „In den anderen Bereich“ unter
+„Vorhandenes auflösen“ die Einträge, die Vorschau und den Knopf zum Ausführen.
+
 ## Wie „überlegt“ wird
 
 Die Integration überlegt ohne KI-Dienst und ohne Kosten, direkt in Home Assistant. Grundlage ist ein Ordnungsschema
@@ -139,8 +151,9 @@ type: custom:pebs-ordnerstruktur-karte
 
 `ueberlegen`, `einlesen`, `vorschlag_setzen`, `anlegen`, `auswahl_setzen` (Art `zusammen`, `unterordner`,
 `je_datei` oder `bleibt`, für Drive optional `dateien` mit festen Zielen einzelner Dateien), `umbau_setzen` (Aufträge
-`{quelle, ziel}` für „Umbenennen oder verschieben“), `vorschau` (mit `modus: aufloesen` oder `umbau`), `aufloesen`,
-`umbauen`, `rueckgaengig`, `duplikate_loeschen`, `abbrechen`, `daten` (liefert Vorschlag, Struktur, Auswahl,
+`{quelle, ziel}` für „Umbenennen oder verschieben“), `wechsel_setzen` (Einträge `{quelle, ziel}` für „In den anderen
+Bereich verschieben“), `vorschau` (mit `modus: aufloesen`, `umbau` oder `wechsel`), `aufloesen`, `umbauen`, `wechseln`,
+`rueckgaengig`, `duplikate_loeschen`, `abbrechen`, `daten` (liefert Vorschlag, Struktur, Auswahl,
 Aufträge, Vorschau, vorhandene Ordner und Läufe), `dateien` (Dateien vorhandener Ordner mit Ziel nach den Regeln) und
 `ablageorte` (siehe oben). `ziel` ist `drive`, `gemeinsam` oder `gmail`. Die Felder beschreibt die Dienst-Ansicht in
 Home Assistant.

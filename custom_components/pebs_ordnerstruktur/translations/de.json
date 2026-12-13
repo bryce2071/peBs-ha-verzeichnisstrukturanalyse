@@ -170,7 +170,7 @@
         },
         "modus": {
           "name": "Modus",
-          "description": "aufloesen = Vorhandenes auflösen (Standard), umbau = umbenennen oder verschieben."
+          "description": "aufloesen = Vorhandenes auflösen (Standard), umbau = umbenennen oder verschieben, wechsel = in den anderen Drive-Bereich verschieben."
         }
       }
     },
@@ -191,6 +191,30 @@
         "ziel": {
           "name": "Ziel",
           "description": "drive = eigener Drive-Ordner (Meine Dateien), gemeinsam = zweiter Drive-Ordner, gmail = Gmail."
+        }
+      }
+    },
+    "wechsel_setzen": {
+      "name": "In den anderen Bereich – Einträge setzen",
+      "description": "Merkt sich, welche Dateien oder Ordner in den anderen Drive-Bereich wandern sollen (z. B. aus Meine Dateien in den gemeinsamen Ordner). Ändert noch nichts; ersetzt die bisherige Liste.",
+      "fields": {
+        "ziel": {
+          "name": "Bereich",
+          "description": "Bereich, aus dem verschoben wird: drive (Meine Dateien) oder gemeinsam."
+        },
+        "eintraege": {
+          "name": "Einträge",
+          "description": "Liste mit quelle (Datei oder Ordner in diesem Bereich) und ziel (Ordner im anderen Bereich, auch neu). Ordner der Struktur selbst bleiben stehen."
+        }
+      }
+    },
+    "wechseln": {
+      "name": "In den anderen Bereich verschieben",
+      "description": "Führt die zuletzt berechnete Vorschau (Modus wechsel) aus. Schon vorhandene Dateien kommen in den Ordner _Duplikate des Quell-Bereichs; leer gewordene Ordner werden entfernt, Ordner der Struktur bleiben.",
+      "fields": {
+        "ziel": {
+          "name": "Bereich",
+          "description": "Bereich, aus dem verschoben wird: drive (Meine Dateien) oder gemeinsam."
         }
       }
     },
