@@ -205,7 +205,7 @@ class Wechselplaner:
         name = self.z.frei(ordner, d.name)
         nach = self.z.hinzu(ordner, name)
         self.ops.append({"op": "verschieben", "von": self._qp(pfad), "nach": self._zp(nach), "ordner": False,
-                         "dateien": 1, "bytes": d.groesse})
+                         "dateien": 1, "bytes": d.groesse, **({"umbenannt": True} if name != d.name else {})})
         if name != d.name:
             self.umbenannt.append({"von": pfad, "nach": nach})
         if h:

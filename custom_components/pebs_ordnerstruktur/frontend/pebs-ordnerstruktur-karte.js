@@ -20,7 +20,7 @@
  */
 (() => {
   const TAG = "pebs-ordnerstruktur-karte";
-  const VERSION = "1.10.1";
+  const VERSION = "1.11.0";
   const HERKUNFT = "peBs Ordnerstruktur";
   if (customElements.get(TAG)) return;
 
@@ -32,7 +32,7 @@
   const ICON_AUF = "mdi:chevron-double-up";
   const LAUF_ICON = {
     ueberlegen: "mdi:lightbulb-on-outline", anlegen: "mdi:folder-plus-outline", aufloesen: "mdi:folder-move-outline",
-    umbau: "mdi:folder-swap-outline", wechsel: "mdi:folder-arrow-right-outline", rueckgaengig: "mdi:undo-variant", duplikate_loeschen: "mdi:delete-sweep-outline",
+    umbau: "mdi:folder-swap-outline", wechsel: "mdi:folder-arrow-right-outline", leer: "mdi:folder-remove-outline", rueckgaengig: "mdi:undo-variant", duplikate_loeschen: "mdi:delete-sweep-outline",
   };
   const AENDERNDE_LAEUFE = ["anlegen", "aufloesen", "umbau", "rueckgaengig"];
   const EINGABEN = ["namefeld", "zielpfad", "umb_name", "umb_ort", "umb_ort_alle"];
@@ -2112,6 +2112,8 @@
       else if (a === "vorschau_umbau") this._vorschauUmbau(z);
       else if (a === "umbauen") this._umbauen(z);
       else if (a === "vorschau_wechsel") this._vorschauWechsel(z);
+      else if (a === "vorschau_leer") this._vorschauLeer(z);
+      else if (a === "leer_entfernen") this._leerEntfernen(z);
       else if (a === "wechseln") this._wechseln(z);
       else if (a === "umb_leeren") { this._umb[z] = new Map(); this._umbauSpeichern(z); this._render(); }
       else if (a === "umb_alle") this._umbAlle(z);
@@ -2349,6 +2351,28 @@
       await this._dienst("wechseln", { ziel: z }, `${this._name(z)}: Verschieben nach „${nach}“ läuft …`);
     }
 
+    async _vorschauLeer(z) {
+      this._bestaetigt[z] = false;
+      this._offen.add("s2");
+      await this._dienst("vorschau", { ziel: z, modus: "leer" }, "Leere Ordner werden gesucht …");
+    }
+
+    async _leerEntfernen(z) {
+      if (!this._bestaetigt[z]) return;
+      this._bestaetigt[z] = false;
+      await this._dienst("leere_entfernen", { ziel: z }, `${this._name(z)}: leere Ordner werden gelöscht …`);
+    }
+
+    // Kästchen „Leere Ordner“: suchen (Vorschau), prüfen, löschen
+    _leerHtml(z, zd) {
+      if (z === "gmail") return "";
+      const v = zd.vorschau && zd.vorschau.modus === "leer" ? this._vorschauHtml(z, zd) : "";
+      return `<div class="box"><div class="boxkopf"><ha-icon icon="mdi:folder-remove-outline"></ha-icon>Leere Ordner</div>
+        <div class="leise">Sucht Ordner ohne eine einzige Datei – auch nicht in Unterordnern. Der Eingang bleibt; leere Ordner der Struktur werden mit gelöscht und ausgetragen, damit die anderen peBs-Integrationen dort nicht mehr nachsehen.</div>
+        <div class="knoepfe"><button class="knopf" data-a="vorschau_leer" data-z="${z}" ${zd.job ? "disabled" : ""}><ha-icon icon="mdi:magnify"></ha-icon>Leere Ordner suchen</button></div>
+        ${v}</div>`;
+    }
+
     // Kästchen „In den anderen Bereich“: Einträge (von Claude im Chat gesetzt), Vorschau und Ausführen
     _wechselHtml(z, zd) {
       if (z === "gmail" || !zd.andere) return "";
@@ -2489,6 +2513,8 @@
         "Unterordner gehen mit, wenn du den Oberordner wählst. Zugeklappte Ordner zeigen, wie viel darin angehakt ist.",
         "„Alle sicheren Empfehlungen anhaken“ hakt nur oberste Ordner mit sicherer Empfehlung an.",
         "<b>Vorschau berechnen</b> liest die Auswahl frisch ein, prüft auf Duplikate und zeigt, was passiert. Sie gilt eine Stunde und nur für genau diese Auswahl. Erst nach dem Häkchen „Ich habe die Vorschau geprüft“ geht „Jetzt auflösen“.",
+        "<b>Leere Ordner entfernen (neu in 1.11):</b> Unter „Vorhandenes auflösen“ sucht „Leere Ordner suchen“ alle Ordner ohne eine einzige Datei (auch nicht in Unterordnern). Du prüfst die Liste, setzt den Haken und löschst sie. Der Eingang und der Import-Ordner von peBs Assistent bleiben immer; leere Ordner der Struktur werden mit gelöscht und aus der Struktur ausgetragen – die anderen peBs-Integrationen sehen dort dann nicht mehr nach. Der Lauf lässt sich rückgängig machen (die Ordner entstehen neu und werden wieder eingetragen).",
+        "<b>peBs Assistent bleibt aktuell (neu in 1.11):</b> Nach jedem Lauf, der Dateien verschiebt (Auflösen, Umbenennen/Verschieben, in den anderen Bereich, Rückgängig), meldet die Integration die neuen Wege an peBs Assistent (Dienst „pfade_umziehen“). Seine Dokumente zeigen dann auf den neuen Ort; bei Duplikaten auf die Datei, die behalten wurde.",
         "<b>In den anderen Bereich verschieben (neu in 1.10):</b> Claude kann im Chat Dateien und Ordner eintragen, die in den anderen Drive-Bereich wandern sollen – z. B. Haushaltsdokumente aus „Meine Dateien“ in den gemeinsamen Ordner (Dienst „wechsel_setzen“). Das Kästchen „In den anderen Bereich“ unter „Vorhandenes auflösen“ zeigt die Einträge; du berechnest die Vorschau, prüfst sie und startest „Jetzt … verschieben“ selbst. Schon vorhandene Dateien (gleicher Inhalt) kommen in den Ordner „_Duplikate“ des Bereichs, aus dem verschoben wird, leer gewordene Ordner werden entfernt, Ordner der Struktur bleiben stehen. Der Lauf steht in den Läufen und lässt sich rückgängig machen.",
         "<b>Von Claude einordnen lassen (neu in 1.8):</b> Sag Claude im Chat, dass es einordnen soll. Claude liest Ordner- und Dateinamen über Home Assistant (Dienste „daten“ und „dateien“), setzt je Ordner Art und Ziel und für einzelne Dateien ein festes Ziel – zu erkennen an „… mit festem Ziel“. Feste Ziele gelten vor der Empfehlung, auch wenn der Ordner sonst als Ganzes wandert. Du prüfst die Vorschau und startest „Jetzt auflösen“ selbst. „Feste Ziele verwerfen“ nimmt sie für einen Ordner wieder heraus; änderst du Art oder Ziel, bleiben sie.",
         "Unter der Liste (Empfehlungen der obersten Ordner) und unter der Vorschau: <b>Kopieren</b>, <b>Teilen</b>, <b>Als Aufgabe</b> und <b>Claude fragen</b>.",
@@ -2730,7 +2756,7 @@
         ${gezeigt >= max ? `<div class="knoepfe"><button class="knopf klein" data-a="mehr" data-k="${seitenKey}">Weitere anzeigen</button></div>` : ""}
         <div class="knoepfe"><button class="knopf haupt" data-a="vorschau" data-z="${z}" ${job || !aktiv ? "disabled" : ""}><ha-icon icon="mdi:clipboard-search-outline"></ha-icon>Vorschau berechnen${aktiv ? ` (${zahl(aktiv)})` : ""}</button></div>
         <div class="leise">Die Vorschau ändert noch nichts. ${gmail ? "Doppelte Mails kommen in den Gmail-Papierkorb (30 Tage)." : "Duplikate kommen in den Ordner „_Duplikate“."} Jeder Lauf lässt sich rückgängig machen.</div>
-        ${vorschau}${this._wechselHtml(z, zd)}`;
+        ${vorschau}${this._wechselHtml(z, zd)}${this._leerHtml(z, zd)}`;
     }
 
     _umbauHtml(z, zd) {
@@ -2800,8 +2826,10 @@
       const gmail = z === "gmail";
       const umbau = v.modus === "umbau";
       const wechsel = v.modus === "wechsel";
+      const leer = v.modus === "leer";
       const nach = wechsel ? (zd.andere_name || "den anderen Bereich") : "";
       const n = v.zahlen || {};
+      if (leer) return this._leerVorschauHtml(z, zd, v, n);
       const [eins, viele] = gmail ? ["Label", "Labels"] : ["Ordner", "Ordner"];
       const chips = [];
       if (umbau) {
@@ -2857,6 +2885,23 @@
         <div class="knoepfe"><button class="knopf haupt" data-a="${wechsel ? "wechseln" : umbau ? "umbauen" : "aufloesen"}" data-z="${z}" ${ok && !job ? "" : "disabled"}><ha-icon icon="${wechsel ? "mdi:folder-arrow-right-outline" : umbau ? "mdi:folder-swap-outline" : "mdi:folder-move-outline"}"></ha-icon>${wechsel ? `Jetzt nach „${esc(nach)}“ verschieben` : umbau ? "Jetzt umbenennen/verschieben" : "Jetzt auflösen"}</button></div></div>`;
     }
 
+    _leerVorschauHtml(z, zd, v, n) {
+      const anzahl = n.aufgeloest || 0;
+      if (!anzahl) return `<div class="box"><div class="leise"><ha-icon icon="mdi:check-circle-outline" class="gruen"></ha-icon> Keine leeren Ordner gefunden (berechnet ${esc(zeit(v.erstellt))}).</div></div>`;
+      const ok = !!this._bestaetigt[z];
+      const job = !!zd.job;
+      const liste = (v.leere || []).map((p) => `<li><ha-icon icon="mdi:folder-outline" class="grau"></ha-icon><span>${esc(p)}</span></li>`).join("");
+      const chips = [["mdi:folder-remove-outline", `${mz(anzahl, "leerer Ordner", "leere Ordner")} löschen`]];
+      if (n.oberste && n.oberste !== anzahl) chips.push(["mdi:file-tree-outline", `davon ${mz(n.oberste, "oberster Ordner", "oberste Ordner")}`]);
+      if (n.struktur) chips.push(["mdi:sitemap-outline", `${mz(n.struktur, "Ordner der Struktur", "Ordner der Struktur")} (werden ausgetragen)`]);
+      return `<div class="box"><div class="boxkopf"><ha-icon icon="mdi:clipboard-check-outline"></ha-icon>Vorschau · gilt bis ${esc(zeit(v.gueltig_bis))}</div>
+        <div class="leise">Berechnet ${esc(zeit(v.erstellt))}. Gelöscht wird nur, was beim Löschen noch ganz leer ist.</div>
+        <div class="chips">${chips.map(([i, t]) => `<span class="chip"><ha-icon icon="${i}"></ha-icon>${t}</span>`).join("")}</div>
+        <details class="mehr" data-k="d:${z}:leer" ${this._offen.has(`d:${z}:leer`) ? "open" : ""}><summary><ha-icon icon="mdi:chevron-right"></ha-icon>Leere Ordner – ${zahl(anzahl)}</summary><div><ul class="liste">${liste}</ul>${anzahl > (v.leere || []).length ? `<div class="leise">… und ${zahl(anzahl - v.leere.length)} weitere.</div>` : ""}</div></details>
+        <label class="haken"><input type="checkbox" data-a="bestaetigt" data-z="${z}" ${ok ? "checked" : ""}><span>Ich habe die Vorschau geprüft. Die leeren Ordner werden gelöscht, leere Ordner der Struktur ausgetragen; „Rückgängig“ legt sie wieder an.</span></label>
+        <div class="knoepfe"><button class="knopf haupt" data-a="leer_entfernen" data-z="${z}" ${ok && !job ? "" : "disabled"}><ha-icon icon="mdi:folder-remove-outline"></ha-icon>Jetzt ${mz(anzahl, "leeren Ordner", "leere Ordner")} löschen</button></div></div>`;
+    }
+
     // ------------------------------------------------------------ Läufe
     _laeufeHtml(laeufe) {
       const ziele = Object.keys(this._d?.ziele || {});
@@ -2883,7 +2928,7 @@
       let frage = "";
       if (this._frage && this._frage.id === l.id) {
         frage = this._frage.art === "rueckgaengig"
-          ? `<div class="frage"><div><b>Lauf wirklich zurückdrehen?</b> ${l.art === "anlegen" ? "Angelegte Ordner bzw. Labels werden gelöscht, wenn sie leer sind." : l.art === "umbau" ? "Umbenanntes und Verschobenes wandert zurück, zusammengeführte Ordner bzw. Labels entstehen neu, aussortierte Duplikate kommen zurück." : "Alles Verschobene wandert zurück, aufgelöste Ordner bzw. Labels entstehen neu, aussortierte Duplikate kommen zurück."}${this._spaetereLaeufe(l) ? " Achtung: Danach gab es weitere Läufe – was diese geändert haben, kann im Weg sein (wird dann im Protokoll gemeldet)." : ""}</div><div class="knoepfe"><button class="knopf haupt gefahr" data-a="rueckgaengig" data-id="${esc(l.id)}"><ha-icon icon="mdi:undo-variant"></ha-icon>Ja, rückgängig machen</button><button class="knopf" data-a="frage_nein">Abbrechen</button></div></div>`
+          ? `<div class="frage"><div><b>Lauf wirklich zurückdrehen?</b> ${l.art === "anlegen" ? "Angelegte Ordner bzw. Labels werden gelöscht, wenn sie leer sind." : l.art === "leer" ? "Die gelöschten leeren Ordner werden wieder angelegt und – waren es Ordner der Struktur – wieder eingetragen." : l.art === "umbau" ? "Umbenanntes und Verschobenes wandert zurück, zusammengeführte Ordner bzw. Labels entstehen neu, aussortierte Duplikate kommen zurück." : "Alles Verschobene wandert zurück, aufgelöste Ordner bzw. Labels entstehen neu, aussortierte Duplikate kommen zurück."}${this._spaetereLaeufe(l) ? " Achtung: Danach gab es weitere Läufe – was diese geändert haben, kann im Weg sein (wird dann im Protokoll gemeldet)." : ""}</div><div class="knoepfe"><button class="knopf haupt gefahr" data-a="rueckgaengig" data-id="${esc(l.id)}"><ha-icon icon="mdi:undo-variant"></ha-icon>Ja, rückgängig machen</button><button class="knopf" data-a="frage_nein">Abbrechen</button></div></div>`
           : `<div class="frage"><div><b>Duplikate endgültig löschen?</b> Der Ordner „${esc(l.quarantaene)}“ mit ${mz(l.zahlen?.duplikate || 0, "Datei", "Dateien")} wird gelöscht (landet im Papierkorb der NAS, falls er eingeschaltet ist). Danach kommen diese Duplikate auch mit „Rückgängig“ nicht mehr zurück.</div><div class="knoepfe"><button class="knopf haupt gefahr" data-a="duplikate" data-id="${esc(l.id)}"><ha-icon icon="mdi:delete-sweep-outline"></ha-icon>Ja, löschen</button><button class="knopf" data-a="frage_nein">Abbrechen</button></div></div>`;
       }
       const z = l.zahlen || {};

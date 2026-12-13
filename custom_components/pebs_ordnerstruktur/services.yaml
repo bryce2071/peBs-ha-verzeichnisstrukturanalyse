@@ -99,6 +99,7 @@ vorschau:
             - aufloesen
             - umbau
             - wechsel
+            - leer
 
 aufloesen:
   fields:
@@ -221,3 +222,13 @@ dateien:
     nur_unklar:
       selector:
         boolean:
+
+leere_entfernen:
+  fields:
+    ziel:
+      required: true
+      selector:
+        select:
+          options:
+            - drive
+            - gemeinsam

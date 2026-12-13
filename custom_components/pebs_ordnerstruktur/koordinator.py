@@ -41,6 +41,8 @@ from . import plan_wechsel
 from .baum import Knoten, blatt, eltern_pfad, liegt_in, tiefe, verbinden
 from .const import (
     ALLE_ZIELE,
+    ASSISTENT_DOMAIN,
+    ASSISTENT_PFADE,
     CONF_DRIVE_GEMEINSAM,
     CONF_DRIVE_ORDNER,
     CONF_IMAP,
@@ -103,13 +105,14 @@ from .webdav import FehltWebDav, GibtEsSchon, WebDav, WebDavFehler, ZugangFehler
 _LOGGER = logging.getLogger(__name__)
 
 ARTEN = ("zusammen", "unterordner", "je_datei", "bleibt")
-MODI = ("aufloesen", "umbau", "wechsel")
+MODI = ("aufloesen", "umbau", "wechsel", "leer")
 LAUF_TITEL = {
     "ueberlegen": "Struktur überlegt",
     "anlegen": "Struktur angelegt",
     "aufloesen": "Aufgelöst",
     "umbau": "Umbenannt/verschoben",
     "wechsel": "In anderen Bereich verschoben",
+    "leer": "Leere Ordner entfernt",
     "rueckgaengig": "Rückgängig gemacht",
     "duplikate_loeschen": "Duplikate gelöscht",
 }
@@ -121,6 +124,7 @@ JOB_TITEL = {
     "aufloesen": "Auflösen",
     "umbau": "Umbenennen/verschieben",
     "wechsel": "In anderen Bereich verschieben",
+    "leer": "Leere Ordner entfernen",
     "rueckgaengig": "Rückgängig machen",
     "duplikate_loeschen": "Duplikate löschen",
 }
@@ -377,6 +381,8 @@ class Ordnerstruktur:
 
     def _liste_fuer(self, ziel: str, modus: str) -> list[dict[str, Any]]:
         zd = self.d["ziele"][ziel]
+        if modus == "leer":
+            return []  # die leeren Ordner ergeben sich beim Einlesen
         if modus == "wechsel":
             return list(zd.get("wechsel") or [])
         return list(zd.get("umbau") or []) if modus == "umbau" else list(zd.get("auswahl") or [])
@@ -686,8 +692,10 @@ class Ordnerstruktur:
             lauf["status"] = "teilweise" if fehler else "fertig"
         lauf["text"] = text or lauf.get("text") or ""
         lauf["zahlen"] = zahlen or lauf.get("zahlen") or {}
-        if (rueckgaengig and lauf.get("art") in ("anlegen", "aufloesen", "umbau", "wechsel")
-                and any(e.get("ok") and e["op"] != "aufraeumen" and (e["op"] not in ("ordner", "label") or e.get("neu"))
+        leer = lauf.get("art") == "leer"
+        if (rueckgaengig and lauf.get("art") in ("anlegen", "aufloesen", "umbau", "wechsel", "leer")
+                and any(e.get("ok") and ((e["op"] == "aufraeumen" and e.get("geloescht")) if leer else (
+                    e["op"] != "aufraeumen" and (e["op"] not in ("ordner", "label") or e.get("neu"))))
                         for e in protokoll)):
             lauf["rueckgaengig"] = "moeglich"
         await self._protokoll_sichern(lauf, protokoll)
@@ -1025,9 +1033,12 @@ class Ordnerstruktur:
     async def async_vorschau(self, ziel: str, modus: str = "aufloesen") -> dict[str, Any]:
         ziel = self._ziel(ziel)
         if modus not in MODI:
-            raise ServiceValidationError(f"Unbekannter Modus „{modus}“ (aufloesen, umbau oder wechsel).")
+            raise ServiceValidationError(f"Unbekannter Modus „{modus}“ (aufloesen, umbau, wechsel oder leer).")
         zd = self.d["ziele"][ziel]
-        if modus == "wechsel":
+        if modus == "leer":
+            if not ist_drive(ziel):
+                raise ServiceValidationError("Leere Ordner sucht peBs Ordnerstruktur nur in Drive-Bereichen.")
+        elif modus == "wechsel":
             nach = self.andere(ziel)
             if not nach:
                 raise ServiceValidationError("Dafür müssen beide Drive-Bereiche eingerichtet sein.")
@@ -1071,6 +1082,15 @@ class Ordnerstruktur:
         if nach and self.job.get(nach):
             raise ServiceValidationError(f"In {self.name(nach)} läuft gerade etwas – bitte kurz warten.")
         self._starten(ziel, "wechsel", partial(self._ausfuehren, ziel, "wechsel"))
+        return {"gestartet": True}
+
+    async def async_leere_entfernen(self, ziel: str) -> dict[str, Any]:
+        ziel = self._ziel(ziel)
+        if not self._vorschau_gueltig(ziel, "leer"):
+            raise ServiceValidationError("Bitte zuerst die Vorschau „Leere Ordner“ berechnen – sie gilt eine Stunde.")
+        if not (self.plaene.get(ziel) or {}).get("ops"):
+            raise ServiceValidationError("Es gibt keine leeren Ordner.")
+        self._starten(ziel, "leer", partial(self._ausfuehren, ziel, "leer"))
         return {"gestartet": True}
 
     async def async_rueckgaengig(self, lauf_id: str) -> dict[str, Any]:
@@ -1276,6 +1296,8 @@ class Ordnerstruktur:
         zeit = _jetzt()
         if modus == "wechsel":
             plan = await self._drive_wechsel_vorschau(ziel, liste, zeit)
+        elif modus == "leer":
+            plan = await self._drive_leer_vorschau(ziel)
         elif modus == "umbau":
             if ist_drive(ziel):
                 plan = await self._drive_umbau_vorschau(ziel, liste, zeit)
@@ -1309,6 +1331,7 @@ class Ordnerstruktur:
             "ziele": kappen(plan["ziele"]), "duplikate": kappen(plan["duplikate"]),
             "umbenannt": kappen(plan["umbenannt"]), "quarantaene": plan.get("quarantaene"),
             "nach": plan.get("nach"),
+            "leere": kappen(plan.get("leere") or []),
             "geprueft": plan.get("geprueft", 0),
             "gueltig_bis": (dt_util.parse_datetime(plan["erstellt"]) + timedelta(minutes=VORSCHAU_GUELTIG_MIN)
                             ).isoformat(timespec="seconds") if plan.get("erstellt") else None,
@@ -1378,6 +1401,34 @@ class Ordnerstruktur:
         plan["geprueft"] = len(pruef_q) + len(pruef_z)
         self._genutzt_hinweise(ziel, plan, [e["quelle"] for e in eintraege])
         return plan
+
+    def _eingang_schutz(self, ziel: str) -> set[str]:
+        """Ordner, die „Leere Ordner entfernen“ nie löscht: der Eingang der Struktur und der Import-Ordner von peBs
+        Assistent (beide beobachtet er) – relativ zur Wurzel des Bereichs."""
+        struktur = (self.d["ziele"][ziel].get("struktur") or {}).get("ordner") or []
+        schutz = {o["pfad"] for o in struktur if o.get("kat") == "eingang"}
+        wurzel = self.wurzel(ziel).rstrip("/")
+        for e in self.hass.config_entries.async_entries(ASSISTENT_DOMAIN):
+            imp = str((getattr(e, "options", None) or {}).get("import_ordner") or "").rstrip("/")
+            if wurzel and imp.casefold().startswith(wurzel.casefold() + "/"):
+                schutz.add(imp[len(wurzel) + 1:])
+        return schutz
+
+    async def _drive_leer_vorschau(self, ziel: str) -> dict[str, Any]:
+        """Vorschau „Leere Ordner entfernen“: alle Ordner ohne eine einzige Datei, tiefste zuerst."""
+        wurzel, _ein = await self._drive_einlesen(ziel)
+        self._fortschritt(ziel, "Leere Ordner suchen")
+        leere = await self._x(plan_drive.leere_ordner, wurzel, self._eingang_schutz(ziel))
+        struktur = {o["pfad"].casefold() for o in ((self.d["ziele"][ziel].get("struktur") or {}).get("ordner") or [])}
+        ops = [{"op": "aufraeumen", "pfad": p} for p in leere]
+        oberste = [p for p in leere if not any(q != p and liegt_in(p, q) for q in leere)]
+        return {
+            "ops": ops,
+            "zahlen": {"schritte": len(ops), "dateien": 0, "aufgeloest": len(leere), "oberste": len(oberste),
+                       "struktur": sum(1 for p in leere if p.casefold() in struktur)},
+            "hinweise": [], "quellen": [], "ziele": [], "duplikate": [], "umbenannt": [], "quarantaene": None,
+            "leere": sorted(leere, key=str.casefold),
+        }
 
     async def _drive_umbau_vorschau(self, ziel: str, auftraege: list[dict[str, Any]], zeit: datetime
                                     ) -> dict[str, Any]:
@@ -1477,6 +1528,12 @@ class Ordnerstruktur:
         await self._nachher_einlesen(ziel)
         if art == "umbau" and ist_drive(ziel):
             self._struktur_nachziehen(ziel, lauf)
+        if art == "leer":
+            entfernt = self._struktur_bereinigen(ziel, protokoll, lauf)
+            await self._lauf_beenden(ziel, self._text_leer(zahlen, len(entfernt)), zahlen, rueckgaengig=True)
+            return
+        if ist_drive(ziel):
+            await self._assistent_melden(ziel, protokoll, lauf, server=art == "wechsel")
         if art == "wechsel":
             nach = plan.get("nach")
             if nach:
@@ -1488,6 +1545,97 @@ class Ordnerstruktur:
         else:
             text = self._text(ziel, zahlen, art)
         await self._lauf_beenden(ziel, text, zahlen, rueckgaengig=True)
+
+    @staticmethod
+    def _text_leer(z: dict[str, Any], struktur: int) -> str:
+        teile = [f"{_mz(z.get('aufgeloest', 0), 'leerer Ordner', 'leere Ordner')} entfernt"]
+        if struktur:
+            teile.append(f"davon {_mz(struktur, 'Ordner', 'Ordner')} der Struktur (ausgetragen)")
+        if z.get("fehler"):
+            teile.append(f"{z['fehler']} Fehler")
+        return " · ".join(teile)
+
+    def _struktur_bereinigen(self, ziel: str, protokoll: list[dict[str, Any]], lauf: dict[str, Any]
+                             ) -> list[dict[str, Any]]:
+        """Nach „Leere Ordner entfernen“: gelöschte Ordner aus der Struktur austragen und im Vorschlag abwählen – so
+        nennen die Ablageorte sie anderen peBs-Integrationen nicht mehr. Der Lauf merkt es sich für „Rückgängig“."""
+        weg = {e["pfad"].casefold() for e in protokoll
+               if e.get("ok") and e["op"] == "aufraeumen" and e.get("geloescht")}
+        zd = self.d["ziele"][ziel]
+        struktur = zd.get("struktur") or {}
+        ordner = list(struktur.get("ordner") or [])
+        entfernt = [o for o in ordner if o["pfad"].casefold() in weg]
+        if entfernt:
+            struktur["ordner"] = [o for o in ordner if o["pfad"].casefold() not in weg]
+            lauf["struktur_entfernt"] = entfernt
+        abgewaehlt = []
+        for o in (zd.get("vorschlag") or {}).get("ordner") or []:
+            if o["pfad"].casefold() in weg and o.get("wahl"):
+                o["wahl"] = False
+                abgewaehlt.append(o["pfad"])
+        if abgewaehlt:
+            lauf["vorschlag_abgewaehlt"] = abgewaehlt
+        return entfernt
+
+    def _struktur_wieder(self, ziel: str, alt: dict[str, Any]) -> None:
+        """Gegenstück beim Rückgängigmachen: ausgetragene Strukturordner wieder eintragen, Vorschlag wieder wählen."""
+        zd = self.d["ziele"][ziel]
+        struktur = zd.get("struktur")
+        if struktur and alt.get("struktur_entfernt"):
+            da = {o["pfad"].casefold() for o in struktur.get("ordner") or []}
+            neu = [o for o in alt["struktur_entfernt"] if o["pfad"].casefold() not in da]
+            struktur["ordner"] = sorted([*(struktur.get("ordner") or []), *neu], key=lambda o: o["pfad"].casefold())
+        wieder = {p.casefold() for p in alt.get("vorschlag_abgewaehlt") or []}
+        for o in (zd.get("vorschlag") or {}).get("ordner") or []:
+            if o["pfad"].casefold() in wieder:
+                o["wahl"] = True
+
+    def _wege(self, ziel: str, protokoll: list[dict[str, Any]], server: bool, nach: str | None = None
+              ) -> list[dict[str, str]]:
+        """Was ein Lauf wohin verschoben hat – vollständige Pfade auf dem WebDAV-Server. Duplikate zeigen auf die
+        behaltene Datei (dort, wo sie jetzt liegt)."""
+        def voll(p: str) -> str:
+            return "/" + p.strip("/") if server else _absolut(self.wurzel(ziel), p)
+
+        ok = [e for e in protokoll if e.get("ok")]
+        wege: list[dict[str, str]] = []
+        jetzt: dict[str, str] = {}
+        for e in ok:
+            if e["op"] in ("verschieben", "zurueck") and e.get("von") and e.get("nach"):
+                wege.append({"von": voll(e["von"]), "nach": voll(e["nach"])})
+                jetzt[e["von"].strip("/").casefold()] = e["nach"]
+        for e in ok:
+            if e["op"] != "duplikat" or not e.get("von"):
+                continue
+            behalten = str(e.get("behalten") or "")
+            if not behalten:
+                continue
+            if behalten.startswith("Ziel:"):  # lag schon im anderen Bereich
+                ziel_pfad = _absolut(self.wurzel(nach), behalten[5:]) if nach else ""
+            else:
+                quelle = (_absolut(self.wurzel(ziel), behalten).strip("/") if server else behalten.strip("/"))
+                ziel_pfad = voll(jetzt.get(quelle.casefold(), quelle))
+            if ziel_pfad:
+                wege.append({"von": voll(e["von"]), "nach": ziel_pfad})
+        return wege
+
+    async def _assistent_melden(self, ziel: str, protokoll: list[dict[str, Any]], lauf: dict[str, Any],
+                                server: bool, nach: str | None = None) -> None:
+        """peBs Assistent die neuen Wege melden (Dienst „pfade_umziehen“), damit seine Dokumente auf den neuen Ort
+        zeigen. Ohne Assistent oder ohne Verschobenes passiert nichts; ein Fehler ändert am Lauf nichts."""
+        dienste = getattr(self.hass, "services", None)
+        if dienste is None or not dienste.has_service(ASSISTENT_DOMAIN, ASSISTENT_PFADE):
+            return
+        wege = self._wege(ziel, protokoll, server, nach or lauf.get("nach"))
+        if not wege:
+            return
+        try:
+            antwort = await dienste.async_call(ASSISTENT_DOMAIN, ASSISTENT_PFADE, {"wege": wege}, blocking=True,
+                                               return_response=True)
+            lauf["assistent"] = {"wege": len(wege), "geaendert": int((antwort or {}).get("geaendert") or 0)}
+        except Exception as err:  # noqa: BLE001 – der Lauf ist fertig, nur die Meldung klappte nicht
+            _LOGGER.warning("peBs Ordnerstruktur: peBs Assistent nicht benachrichtigt: %s", err)
+            lauf["assistent"] = {"wege": len(wege), "fehler": str(err)[:200]}
 
     def _text_wechsel(self, nach: str | None, z: dict[str, Any]) -> str:
         teile = [f"{_mz(z.get('dateien', 0), 'Datei', 'Dateien')} nach „{self.name(nach) if nach else '?'}“ verschoben"]
@@ -1704,8 +1852,15 @@ class Ordnerstruktur:
             await self._nachher_einlesen(alt["nach"])
         if lauf.get("status") != "abgebrochen" and alt["art"] == "umbau" and ist_drive(ziel):
             self._struktur_zurueck(ziel, alt)
-        fehler = zahlen.get("fehler") or 0
+        if lauf.get("status") != "abgebrochen" and alt["art"] == "leer":
+            self._struktur_wieder(ziel, alt)
         if ist_drive(ziel):
+            await self._assistent_melden(ziel, ergebnis, lauf, server=alt["art"] == "wechsel", nach=alt.get("nach"))
+        fehler = zahlen.get("fehler") or 0
+        if alt["art"] == "leer":
+            text = (f"„{alt['titel']}“ vom {_kurzzeit(alt['start'])} zurückgedreht · "
+                    f"{_mz(zahlen.get('neue_ordner', 0), 'Ordner', 'Ordner')} wieder angelegt")
+        elif ist_drive(ziel):
             text = f"„{alt['titel']}“ vom {_kurzzeit(alt['start'])} zurückgedreht · {zahlen['zurueck']} zurück"
         else:
             text = (f"„{alt['titel']}“ vom {_kurzzeit(alt['start'])} zurückgedreht · "

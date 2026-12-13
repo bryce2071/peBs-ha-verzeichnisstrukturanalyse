@@ -170,7 +170,7 @@
         },
         "modus": {
           "name": "Modus",
-          "description": "aufloesen = Vorhandenes auflösen (Standard), umbau = umbenennen oder verschieben, wechsel = in den anderen Drive-Bereich verschieben."
+          "description": "aufloesen = Vorhandenes auflösen (Standard), umbau = umbenennen oder verschieben, wechsel = in den anderen Drive-Bereich verschieben, leer = leere Ordner entfernen."
         }
       }
     },
@@ -295,6 +295,16 @@
         "nur_unklar": {
           "name": "Nur unklare",
           "description": "Nur Dateien, für die die Regeln kein Ziel finden."
+        }
+      }
+    },
+    "leere_entfernen": {
+      "name": "Leere Ordner entfernen",
+      "description": "Löscht die leeren Ordner aus der Vorschau „Leere Ordner“ (Vorschau mit Modus „leer“) – nur ganz leere, nie den Eingang. Gelöschte Ordner der Struktur werden ausgetragen. Lässt sich rückgängig machen.",
+      "fields": {
+        "ziel": {
+          "name": "Bereich",
+          "description": "drive oder gemeinsam."
         }
       }
     }

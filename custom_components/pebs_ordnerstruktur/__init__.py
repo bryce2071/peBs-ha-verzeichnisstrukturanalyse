@@ -44,6 +44,7 @@ from .const import (
     DIENST_UMBAUEN,
     DIENST_WECHSEL_SETZEN,
     DIENST_WECHSELN,
+    DIENST_LEERE,
     DRIVE_ZIELE,
     DIENST_VORSCHAU,
     DIENST_VORSCHLAG,
@@ -74,7 +75,7 @@ SCHEMA_ANLEGEN = vol.Schema({vol.Required("ziel"): _ZIEL, vol.Optional("ordner")
 SCHEMA_AUSWAHL = vol.Schema({vol.Required("ziel"): _ZIEL, vol.Required("auswahl"): vol.All(cv.ensure_list, [dict])})
 SCHEMA_UMBAU = vol.Schema({vol.Required("ziel"): _ZIEL, vol.Required("auftraege"): vol.All(cv.ensure_list, [dict])})
 SCHEMA_VORSCHAU = vol.Schema({vol.Required("ziel"): _ZIEL,
-                              vol.Optional("modus", default="aufloesen"): vol.In(["aufloesen", "umbau", "wechsel"])})
+                              vol.Optional("modus", default="aufloesen"): vol.In(["aufloesen", "umbau", "wechsel", "leer"])})
 SCHEMA_WECHSEL = vol.Schema({vol.Required("ziel"): vol.In(list(DRIVE_ZIELE)),
                              vol.Required("eintraege"): vol.All(cv.ensure_list, [dict])})
 SCHEMA_WECHSELN = vol.Schema({vol.Required("ziel"): vol.In(list(DRIVE_ZIELE))})
@@ -143,6 +144,9 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     async def _wechseln(call: ServiceCall) -> ServiceResponse:
         return await (await _admin(hass, call)).async_wechseln(call.data["ziel"])
 
+    async def _leere_entfernen(call: ServiceCall) -> ServiceResponse:
+        return await (await _admin(hass, call)).async_leere_entfernen(call.data["ziel"])
+
     async def _rueckgaengig(call: ServiceCall) -> ServiceResponse:
         return await (await _admin(hass, call)).async_rueckgaengig(call.data["lauf"])
 
@@ -179,6 +183,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     anmelden(DIENST_UMBAUEN, _umbauen, SCHEMA_ZIEL, optional)
     anmelden(DIENST_WECHSEL_SETZEN, _wechsel_setzen, SCHEMA_WECHSEL, optional)
     anmelden(DIENST_WECHSELN, _wechseln, SCHEMA_WECHSELN, optional)
+    anmelden(DIENST_LEERE, _leere_entfernen, SCHEMA_WECHSELN, optional)
     anmelden(DIENST_RUECKGAENGIG, _rueckgaengig, SCHEMA_LAUF, optional)
     anmelden(DIENST_DUPLIKATE_LOESCHEN, _duplikate, SCHEMA_LAUF, optional)
     anmelden(DIENST_ABBRECHEN, _abbrechen, SCHEMA_ZIEL, optional)

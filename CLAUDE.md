@@ -16,7 +16,7 @@
 - Das Repo ist öffentlich: keine echten Ordner-, Datei- oder Labelnamen, Mailadressen, Pfade der NAS oder Zugangsdaten in Code, Tests, Kommentaren oder Commits. Beispiele in `tests/beispiele.py` sind frei erfunden.
 - Echte Bestände nur in Home Assistant ansehen (Karte, Dienst `pebs_ordnerstruktur.daten`); in den Chat nur Zählwerte übernehmen, keine Namen.
 - Die Integration speichert keine Zugangsdaten: WebDAV und IMAP kommen aus den Einträgen der Integrationen WebDAV und IMAP.
-- Nichts ändern ohne OK des Nutzers: „überlegen“, „einlesen“, „auswahl_setzen“, „umbau_setzen“, „wechsel_setzen“ und „vorschau“ lesen bzw. merken nur; „anlegen“, „aufloesen“, „umbauen“, „wechseln“, „rueckgaengig“ und „duplikate_loeschen“ nur nach seiner ausdrücklichen Zustimmung auslösen.
+- Nichts ändern ohne OK des Nutzers: „überlegen“, „einlesen“, „auswahl_setzen“, „umbau_setzen“, „wechsel_setzen“ und „vorschau“ lesen bzw. merken nur; „anlegen“, „aufloesen“, „umbauen“, „wechseln“, „leere_entfernen“, „rueckgaengig“ und „duplikate_loeschen“ nur nach seiner ausdrücklichen Zustimmung auslösen.
 
 ## Aufbau
 
@@ -43,6 +43,14 @@
   WebDAV-Servers, ausgeführt und zurückgedreht (`plan.umkehren`) mit `_webdav_server()` (Zugang ohne Bereichswurzel).
   Duplikate wandern in den Duplikate-Ordner des Quell-Bereichs; `lauf["quarantaene"]` bleibt relativ zu dessen
   Wurzel, damit `duplikate_loeschen` unverändert gilt. Nach dem Lauf werden beide Bereiche neu eingelesen.
+- Leere Ordner ab 1.11.0: `plan.leere_ordner` (rein, tiefste zuerst; Schutz: Eingang der Struktur und Import-Ordner
+  von peBs Assistent aus dessen Optionen, `_eingang_schutz`), Modus „leer“ in `vorschau`, Ausführen
+  `leere_entfernen` (Lauf-Art „leer“ nur mit `aufraeumen`-Schritten). `_struktur_bereinigen` trägt gelöschte
+  Strukturordner aus (`lauf["struktur_entfernt"]`, `vorschlag_abgewaehlt`), `_struktur_wieder` beim Rückgängigmachen.
+- Meldung an peBs Assistent ab 1.11.0: `_assistent_melden` nach Auflösen, Umbau, Wechsel und Rückgängig (nur Drive)
+  ruft `pebs_assistent.pfade_umziehen` mit `_wege` (vollständige Pfade; Duplikate → behaltene Datei, wo sie jetzt
+  liegt). Ändert der Assistent Dienst oder Felder, hier mitziehen. Geplante Umbenennungen tragen `umbenannt: True` im
+  Schritt, damit die Zahlen des Laufs stimmen.
 - Unklares in Drive kommt nach `00 Eingang/_Unsortiert/<Ordner>` (`ordnung.UNSORTIERT`, `vorschlag.unklares_pfad`): „00 Eingang“ ist der Import-Ordner von peBs Assistent, und der lässt Ordner mit „_“ vorne liegen. Ändert sich eins davon, im anderen Repo mitziehen.
 - Anbindung: `webdav.py` (PROPFIND, MKCOL, MOVE ohne Überschreiben, Löschen nur leerer Ordner, Prüfsummen), `gmail.py` (imaplib im Executor; Labels, MOVE, Papierkorb).
 - Home-Assistant-Teil: `koordinator.py` (Abläufe im Hintergrund, Läufe mit Protokoll in eigenen Stores, Rückgängig), `__init__.py` (Dienste, Websocket `pebs_ordnerstruktur/daten`, `/abonnieren`, `/lauf`), `config_flow.py`, `button.py`, `sensor.py`, `diagnostics.py`, Karte in `frontend/`.

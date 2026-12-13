@@ -64,6 +64,22 @@ Bereichs, aus dem verschoben wird; leer gewordene Ordner werden entfernt. `wechs
 steht in den Läufen und lässt sich rückgängig machen. In der Karte zeigt das Kästchen „In den anderen Bereich“ unter
 „Vorhandenes auflösen“ die Einträge, die Vorschau und den Knopf zum Ausführen.
 
+### Leere Ordner entfernen (ab 1.11.0)
+
+`vorschau` mit `modus: leer` sucht in einem Drive-Bereich alle Ordner ohne eine einzige Datei – auch nicht in
+Unterordnern (Systemmüll wie `.DS_Store` oder `@eaDir` zählt nicht). Nie dabei: die Wurzel, Duplikate- und
+Systemordner, der Eingang der Struktur und der Import-Ordner von peBs Assistent. `leere_entfernen` löscht sie nach
+deiner Prüfung – nur, was dann noch ganz leer ist. Leere Ordner der angelegten Struktur werden dabei aus der Struktur
+ausgetragen (und im Vorschlag abgewählt), sodass `ablageorte` sie den anderen Integrationen nicht mehr nennt. Der Lauf
+lässt sich rückgängig machen: die Ordner entstehen neu und werden wieder eingetragen. In der Karte: Kästchen „Leere
+Ordner“ unter „Vorhandenes auflösen“.
+
+### peBs Assistent bleibt aktuell (ab 1.11.0)
+
+Nach jedem Lauf, der Dateien verschiebt (Auflösen, Umbenennen/Verschieben, in den anderen Bereich, Rückgängig), ruft
+die Integration – wenn vorhanden – `pebs_assistent.pfade_umziehen` mit den Wegen `{von, nach}` (vollständige Pfade auf
+dem WebDAV-Server) auf. Duplikate zeigen auf die Datei, die behalten wurde. Das Ergebnis steht im Lauf (`assistent`).
+
 ## Wie „überlegt“ wird
 
 Die Integration überlegt ohne KI-Dienst und ohne Kosten, direkt in Home Assistant. Grundlage ist ein Ordnungsschema
@@ -152,8 +168,8 @@ type: custom:pebs-ordnerstruktur-karte
 `ueberlegen`, `einlesen`, `vorschlag_setzen`, `anlegen`, `auswahl_setzen` (Art `zusammen`, `unterordner`,
 `je_datei` oder `bleibt`, für Drive optional `dateien` mit festen Zielen einzelner Dateien), `umbau_setzen` (Aufträge
 `{quelle, ziel}` für „Umbenennen oder verschieben“), `wechsel_setzen` (Einträge `{quelle, ziel}` für „In den anderen
-Bereich verschieben“), `vorschau` (mit `modus: aufloesen`, `umbau` oder `wechsel`), `aufloesen`, `umbauen`, `wechseln`,
-`rueckgaengig`, `duplikate_loeschen`, `abbrechen`, `daten` (liefert Vorschlag, Struktur, Auswahl,
+Bereich verschieben“), `vorschau` (mit `modus: aufloesen`, `umbau`, `wechsel` oder `leer`), `aufloesen`, `umbauen`,
+`wechseln`, `leere_entfernen`, `rueckgaengig`, `duplikate_loeschen`, `abbrechen`, `daten` (liefert Vorschlag, Struktur, Auswahl,
 Aufträge, Vorschau, vorhandene Ordner und Läufe), `dateien` (Dateien vorhandener Ordner mit Ziel nach den Regeln) und
 `ablageorte` (siehe oben). `ziel` ist `drive`, `gemeinsam` oder `gmail`. Die Felder beschreibt die Dienst-Ansicht in
 Home Assistant.

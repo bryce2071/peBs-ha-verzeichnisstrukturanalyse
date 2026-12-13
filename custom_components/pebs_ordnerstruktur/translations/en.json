@@ -170,7 +170,7 @@
         },
         "modus": {
           "name": "Mode",
-          "description": "aufloesen = dissolve existing folders (default), umbau = rename or move, wechsel = move to the other Drive area."
+          "description": "aufloesen = dissolve existing folders (default), umbau = rename or move, wechsel = move to the other Drive area, leer = remove empty folders."
         }
       }
     },
@@ -295,6 +295,16 @@
         "ziel": {
           "name": "Area",
           "description": "Area to move from: drive (My Files) or gemeinsam."
+        }
+      }
+    },
+    "leere_entfernen": {
+      "name": "Remove empty folders",
+      "description": "Deletes the empty folders from the “empty folders” preview (preview with mode “leer”) – only completely empty ones, never the inbox. Deleted structure folders are removed from the structure. Can be undone.",
+      "fields": {
+        "ziel": {
+          "name": "Area",
+          "description": "drive or gemeinsam."
         }
       }
     }

@@ -30,7 +30,7 @@ from collections.abc import Iterator
 from typing import Any
 
 from .baum import Datei, Knoten, blatt, eltern_pfad, liegt_in, tiefe, verbinden
-from .ordnung import AUFFANG, DRIVE, QUARANTAENE, UNSORTIERT, Einordnung, ohne_endung
+from .ordnung import AUFFANG, DRIVE, MUELL_DATEIEN, QUARANTAENE, UNSORTIERT, Einordnung, ohne_endung
 from .vorschlag import Inhalt, entscheiden, ist_system, oberste, struktur_index, ziel_fuer
 
 KOPIE = re.compile(r"(?i)(?:\bkopie\b|\bcopy\b|\bduplikat|\(\d+\)\s*$|\s\d\s*$)")
@@ -155,6 +155,45 @@ def quellen_dateien(wurzel: Knoten, auswahl: list[dict[str, Any]]) -> dict[str, 
             hier = _fest_in(a["quelle"], fest)
             aus.update({p: d for p, d in _sichtbare_dateien(k) if not _geschuetzt(p, hier)})
     return aus
+
+
+def _muell(name: str, ordner: bool) -> bool:
+    """Systemmüll, der einen Ordner nicht „voll“ macht (wie beim Löschen auf dem WebDAV-Server)."""
+    n = name.casefold()
+    if ordner:
+        return n == "@eadir"
+    return n in MUELL_DATEIEN or n.startswith("._") or n.startswith(".~lock")
+
+
+def leere_ordner(wurzel: Knoten, schutz: set[str] | frozenset[str] = frozenset()) -> list[str]:
+    """Ordner ohne eine einzige Datei – auch nicht in Unterordnern (Systemmüll zählt nicht); tiefste zuerst.
+
+    Nie die Wurzel, nie System- und Duplikate-Ordner samt Inhalt, nie die Ordner in ``schutz`` selbst (z. B. der
+    Eingang, den peBs Assistent beobachtet) – deren leere Unterordner schon. Ein geschützter Ordner zählt für seine
+    Oberordner als Inhalt."""
+    schutz_cf = {s.casefold().strip("/") for s in schutz}
+    aus: list[str] = []
+
+    def leer(k: Knoten) -> bool:
+        ist_leer = not any(not _muell(d.name, False) for d in k.dateien.values())
+        for kind in k.ordner.values():
+            if _muell(kind.name, True):
+                continue
+            if ist_system(kind.name):
+                ist_leer = False  # Papierkorb, Duplikate, versteckte Ordner: Inhalt, der bleibt
+                continue
+            if not leer(kind):
+                ist_leer = False
+        if not k.pfad:
+            return ist_leer
+        if k.pfad.casefold() in schutz_cf:
+            return False
+        if ist_leer:
+            aus.append(k.pfad)
+        return ist_leer
+
+    leer(wurzel)
+    return sorted(aus, key=lambda p: (-tiefe(p), p.casefold()))
 
 
 def _sichtbare_dateien(k: Knoten) -> Iterator[tuple[str, Datei]]:
@@ -302,7 +341,7 @@ class Planer:
         name = self._frei(zielordner, d.name)
         nach = verbinden(zielordner, name)
         self.ops.append({"op": "verschieben", "von": pfad, "nach": nach, "ordner": False, "dateien": 1,
-                         "bytes": d.groesse})
+                         "bytes": d.groesse, **({"umbenannt": True} if name != d.name else {})})
         if name != d.name:
             self.umbenannt.append({"von": pfad, "nach": nach})
         self.fs.verschieben(pfad, nach)
