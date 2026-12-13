@@ -55,6 +55,26 @@ def test_dateien_einordnen() -> None:
 def test_ausschluesse_und_fallen() -> None:
     assert einordnen("Datenbank Sicherung", DRIVE).kat != "finanzen"  # „bank“ in „Datenbank“
     assert einordnen("Powerbanks", DRIVE).kat != "finanzen"           # „bank“ in „Powerbank“
+    # „Entgelte“ der Bank sind kein Gehalt, Kontobuchungen keine Reisebuchungen
+    e = einordnen("Ihre Entgelte vom 2025 11 30", DRIVE)
+    assert (e.kat, e.unter) == ("finanzen", "konten")
+    assert einordnen("Entgeltinformation 2025", DRIVE).kat == "finanzen"
+    e = einordnen("Entgeltabrechnung Januar", DRIVE)
+    assert (e.kat, e.unter) == ("arbeit", "gehalt")
+    e = einordnen("Export Alle Buchungen 2025", DRIVE)
+    assert (e.kat, e.unter) == ("finanzen", "konten")
+    assert einordnen("Kontoumsätze 2024", DRIVE).kat == "finanzen"
+    assert einordnen("Hotelbuchung Rom", DRIVE).kat == "reisen"
+    # Kochrezepte gehören nicht zu den Medikamenten – ein Rezept allein bleibt beim Arzt
+    assert einordnen("Rezept Gurken Salat", DRIVE).kat != "gesundheit"  # ein Speisewort: lieber unklar als Arzt
+    e = einordnen("Brot backen Rezept", DRIVE)
+    assert (e.kat, e.unter) == ("wissen", "kochen")
+    e = einordnen("Spareribs Marinade Rezept", DRIVE)
+    assert (e.kat, e.unter) == ("wissen", "kochen")
+    e = einordnen("Rezept Ibuprofen Hausarzt", DRIVE)
+    assert e.kat == "gesundheit"
+    assert einordnen("Rezept 2025 01", DRIVE).kat == "gesundheit"
+    assert einordnen("Auflaufbremse Anhänger", DRIVE).kat != "wissen"
     assert einordnen("Hantelbank Aufbauanleitung", DRIVE).kat != "finanzen"
     assert einordnen("Heizungssteuerung", DRIVE).kat == "haus"         # „steuer“ in „…steuerung“
     assert einordnen("Kindergarten Anmeldung", DRIVE).kat == "familie"  # nicht „Garten“
