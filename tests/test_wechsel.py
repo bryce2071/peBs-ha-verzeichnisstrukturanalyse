@@ -139,6 +139,9 @@ async def test_wechsel_pruefungen() -> None:
         await k.async_wechsel_setzen("drive", [{"quelle": "Scans", "ziel": ""}])  # Ziel fehlt
     with pytest.raises(ServiceValidationError):
         await k.async_vorschau("drive", "wechsel")  # nichts eingetragen
+    lang = "Scans/" + "x" * 130 + " (1).pdf"  # lange Dateinamen bleiben, wie sie sind
+    await k.async_wechsel_setzen("drive", [{"quelle": lang + "/", "ziel": "Neu"}])
+    assert k.d["ziele"]["drive"]["wechsel"] == [{"quelle": lang, "ziel": "Neu"}]
     eigen.options.pop("drive_gemeinsam")
     k2 = await _neu(eigen, hass)  # Optionen geändert = Integration neu geladen
     with pytest.raises(ServiceValidationError):

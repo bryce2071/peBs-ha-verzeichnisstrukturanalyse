@@ -1000,7 +1000,8 @@ class Ordnerstruktur:
         for roh in eintraege or []:
             if not isinstance(roh, dict):
                 raise ServiceValidationError("Jeder Eintrag braucht „quelle“ und „ziel“.")
-            quelle = sauberer_pfad(str(roh.get("quelle") or ""), DRIVE)
+            # Quelle so, wie sie heißt – nicht bereinigen oder kürzen (lange Dateinamen gibt es)
+            quelle = str(roh.get("quelle") or "").replace("\\", "/").strip().strip("/")
             if not quelle or quelle == ".":
                 raise ServiceValidationError("Ein Eintrag hat keine Quelle.")
             self._quelle_pruefen(ziel, quelle)
