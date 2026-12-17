@@ -61,3 +61,14 @@
 - Home-Assistant-Teil: `koordinator.py` (Abläufe im Hintergrund, Läufe mit Protokoll in eigenen Stores, Rückgängig), `__init__.py` (Dienste, Websocket `pebs_ordnerstruktur/daten`, `/abonnieren`, `/lauf`), `config_flow.py`, `button.py`, `sensor.py`, `diagnostics.py`, Karte in `frontend/`.
 - Tests: `tests/ha_attrappe.py` (Home-Assistant-Schnittstellen), `tests/nas.py` (WebDAV im Speicher), `tests/postfach.py` (Gmail im Speicher); `tests/test_ablauf.py` und `tests/test_umbau.py` spielen ganze Läufe samt Rückgängig durch.
 - Neue Stichwörter in `ordnung.py` immer normalisiert (ä→ae …) und mit Blick auf Fallen („bank“ in „Datenbank“, „steuer“ in „Heizungssteuerung“) – dafür gibt es `nicht`; Testfall in `tests/test_logik.py` ergänzen.
+
+## Position halten (gemeinsamer Baustein)
+
+- `PebsPosition` steht vor den übrigen gemeinsamen Bausteinen und ist in allen peBs-Karten gleich (zuletzt aus peBs
+  Kostenaufstellung 1.6.0) – Änderungen in allen Karten mitziehen. Eingebunden mit `PebsPosition.anbinden(this.shadowRoot)`
+  direkt nach `attachShadow`: Was angetippt wurde, bleibt beim Neuzeichnen an seiner Stelle (verschwindet es, rückt das
+  Nächste nach); ohne Tippen bleibt stehen, was oben im Bild ist. Eigenes Rollen, Mausrad, Tasten und eine Größenänderung
+  des Bildes (Handy-Tastatur) beenden den Halt.
+- Von selbst rollt die Karte nur über `PebsPosition.zeigen(el)`: nur so weit, dass der Anfang zu sehen ist
+  (`{ ganz: true }`: das ganze Element, wenn es passt) – kein `scrollIntoView` mit `block: "start"`/`"center"`, nie von
+  selbst ganz nach oben. `{ oben: true }` nur für Sprünge aus einer anderen Karte (Link mit Parameter).
