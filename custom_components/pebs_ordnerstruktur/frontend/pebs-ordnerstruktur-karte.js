@@ -20,7 +20,7 @@
  */
 (() => {
   const TAG = "pebs-ordnerstruktur-karte";
-  const VERSION = "1.15.3";
+  const VERSION = "1.16.0";
   const HERKUNFT = "peBs Ordnerstruktur";
   if (customElements.get(TAG)) return;
 
@@ -889,6 +889,16 @@
       .pebs-ak-laeuft::after, .pebs-ak-laeuft.pebs-ak-rund, .pebs-ak-ok .pebs-ak-ikon, .pebs-ak-fehler { animation:none; }
     }
   `;
+
+  // ------------------------------------------------------------------ Zeile „Zuletzt aktualisiert“ (gleich in allen peBs-Karten)
+  // Steht neben jedem Aktualisieren-Knopf: immer mit Datum und Uhrzeit, z. B. „Zuletzt aktualisiert: 27.12.2026, 17:13 Uhr“.
+  // zeit: ISO-Text, Millisekunden oder leer (dann „noch nie“). Reiner Text ohne HTML.
+  const pebsStand = (zeit) => {
+    const d = new Date(typeof zeit === "string" ? zeit.trim().replace(/^(\d{4}-\d{2}-\d{2}) (?=\d)/, "$1T") : zeit || NaN);
+    if (Number.isNaN(d.getTime())) return "Zuletzt aktualisiert: noch nie";
+    const z = (n) => String(n).padStart(2, "0");
+    return `Zuletzt aktualisiert: ${z(d.getDate())}.${z(d.getMonth() + 1)}.${d.getFullYear()}, ${z(d.getHours())}:${z(d.getMinutes())} Uhr`;
+  };
   // ------------------------------------------------------------------ Ende „Animierter Aktualisieren-Knopf“
 
   // ------------------------------------------------------------------ Suchfeld bleibt beim Tippen stehen
@@ -3000,6 +3010,7 @@
         "Jeder Lauf steht unter „Läufe“ und lässt sich dort rückgängig machen.",
         "<b>Markieren und kopieren:</b> Texte und Zahlen lange antippen (Handy, Tablet) oder mit der Maus ziehen bzw. doppelt klicken – dann wie gewohnt kopieren. Solange etwas markiert ist, aktualisiert sich die Karte nicht, damit die Markierung bleibt; danach holt sie es nach.",
         "<b>✕ zum Leeren:</b> Steht in einem Such- oder Eingabefeld etwas, zeigt es rechts ein ✕ – in Suchfeldern immer, in den anderen Feldern, während du darin schreibst (am Rechner auch beim Darüberfahren). Ein Tipp darauf leert das Feld; ein Suchfeld leert sich, ohne dass die Tastatur aufgeht. Strg+Z holt den Text gleich danach zurück. Datum und Uhrzeit haben kein ✕.",
+        "<b>Zuletzt aktualisiert (neu in 1.16):</b> Beim ⟳ steht immer mit Datum und Uhrzeit, wann die Daten zuletzt geholt wurden. Drückst du darauf, dreht es sich, bis es fertig ist – danach steht dort die neue Zeit.",
         "<b>Einlesen:</b> Drückst du „Vorhandenes einlesen“ bzw. „Neu einlesen“, dreht sich das ⟳ und ein Lichtstreifen läuft über den Knopf („Wird eingelesen …“), bis das Einlesen im Hintergrund fertig ist. Danach steht dort kurz „Eingelesen“ mit ✓ (grün) – klappt es nicht, „Nicht eingelesen“ (rot) mit dem Grund. Läuft das Einlesen schon, dreht sich der Knopf ebenfalls.",
         `<b>Weitergeben und fragen:</b> Unter dem Vorschlag bzw. der angelegten Struktur, den Empfehlungen für Vorhandenes, jeder Vorschau und jedem aufgeklappten Lauf stehen <b>Kopieren</b>, <b>Teilen</b>, <b>Als Aufgabe</b> und <b>Claude fragen</b>. Teilen schickt den Text an eine App (in der Android-App von Home Assistant „Teilen mit …“, dort „Nur einmal“ wählen), Als Aufgabe öffnet das Formular von peBs Familienaufgaben vorausgefüllt (Tag #Ordnung, danach steht dort „Als Aufgabe angelegt: …“ mit Link – auf jedem Gerät, erledigte mit „erledigt“ dahinter), Claude fragen schickt die Frage samt Text an den peBs Assistenten – die Antwort steht darunter. Claude antwortet dort nur; geändert wird weiter nichts ohne dein OK. Dabei gehen ${gmail ? "Labelnamen" : "Ordnernamen"} an Claude – nur, wenn du fragst. Unter der letzten Antwort von Claude steht <b>Antworten</b> (neu in 1.15): Das Feld öffnet sich genau dort, und Claude sieht beim Antworten seine Antwort davor.`,
         "<b>Ansicht bleibt stehen (neu in 1.14):</b> Was du antippst, bleibt an seiner Stelle auf dem Bildschirm – auch wenn die Karte neu zeichnet oder kurz lädt. Verschwindet es (etwa weil es erledigt ist), rückt das Nächste an seinen Platz. Aufgeklapptes rollt nur so weit ins Bild, dass sein Anfang zu sehen ist – nie mehr von selbst ganz nach oben. Sobald du selbst rollst, hält die Karte nichts mehr fest.",
@@ -3285,7 +3296,7 @@
         text: PebsWeitergeben.text(`Eingelesen ${zeit(b.stand)} – oberste Ebene:`, empf) }) : "";
       const aktiv = [...m.values()].filter((x) => x.art !== "bleibt").length;
       const vorschau = zd.vorschau && (zd.vorschau.modus || "aufloesen") === "aufloesen" ? this._vorschauHtml(z, zd) : "";
-      return `<div class="leise">${gmail ? `${mz(liste.length, "Label", "Labels")} mit ${mz(b.dateien, "Mail", "Mails")}` : `${mz(liste.length, "Ordner", "Ordner")} außerhalb der neuen Struktur, ${mz(b.dateien, "Datei", "Dateien")} insgesamt`} · eingelesen ${esc(zeit(b.stand))}. Anhaken, was aufgelöst werden soll – Art und Ziel sind schon empfohlen und lassen sich ändern.</div>
+      return `<div class="leise">${gmail ? `${mz(liste.length, "Label", "Labels")} mit ${mz(b.dateien, "Mail", "Mails")}` : `${mz(liste.length, "Ordner", "Ordner")} außerhalb der neuen Struktur, ${mz(b.dateien, "Datei", "Dateien")} insgesamt`} · ${pebsStand(b.stand)}. Anhaken, was aufgelöst werden soll – Art und Ziel sind schon empfohlen und lassen sich ändern.</div>
         <div class="knoepfe"><button class="knopf klein" data-a="einlesen" data-z="${z}" data-pebs-ak${zd.job?.art === "einlesen" ? '="laeuft"' : ""} data-pebs-ak-text="Wird eingelesen …|Eingelesen|Nicht eingelesen" ${job ? "disabled" : ""}><ha-icon icon="mdi:refresh"></ha-icon>Neu einlesen</button>${anzahlSicher ? `<button class="knopf klein" data-a="alle_sicheren" data-z="${z}"><ha-icon icon="mdi:check-all"></ha-icon>Alle sicheren Empfehlungen anhaken (${zahl(anzahlSicher)})</button>` : ""}${m.size ? `<button class="knopf klein" data-a="auswahl_leeren" data-z="${z}"><ha-icon icon="mdi:close-box-multiple-outline"></ha-icon>Auswahl leeren</button>` : ""}</div>
         ${liste.length > 15 ? `<input type="search" data-a="suche" data-z="${z}" placeholder="${eins} suchen …" value="${esc(this._suche[z] || "")}">` : ""}
         ${liste.length ? `<div class="baum">${zeilen.join("")}</div>` : `<div class="leise">Alles ist schon in der neuen Struktur – nichts mehr aufzulösen.</div>`}${wgEmpf}
@@ -3346,7 +3357,7 @@
       for (const o of kinder.get("") || []) zeile(o, 0);
       const gueltig = this._umbauListe(z).length;
       const vorschau = zd.vorschau && zd.vorschau.modus === "umbau" ? this._vorschauHtml(z, zd) : "";
-      return `<div class="leise">${einleitung} ${mz(alle.length, eins, viele)} · eingelesen ${esc(zeit(b.stand))}.</div>
+      return `<div class="leise">${einleitung} ${mz(alle.length, eins, viele)} · ${pebsStand(b.stand)}.</div>
         <div class="knoepfe"><button class="knopf klein" data-a="einlesen" data-z="${z}" data-pebs-ak${zd.job?.art === "einlesen" ? '="laeuft"' : ""} data-pebs-ak-text="Wird eingelesen …|Eingelesen|Nicht eingelesen" ${job ? "disabled" : ""}><ha-icon icon="mdi:refresh"></ha-icon>Neu einlesen</button>${u.size ? `<button class="knopf klein" data-a="umb_leeren" data-z="${z}"><ha-icon icon="mdi:close-box-multiple-outline"></ha-icon>Auswahl leeren</button>` : ""}</div>
         ${alle.length > 15 ? `<input type="search" data-a="suche3" data-z="${z}" placeholder="${eins} suchen …" value="${esc(this._suche3[z] || "")}">` : ""}
         ${alle.length ? `<div class="baum">${zeilen.join("")}</div>` : `<div class="leise">Keine ${viele} gefunden.</div>`}
