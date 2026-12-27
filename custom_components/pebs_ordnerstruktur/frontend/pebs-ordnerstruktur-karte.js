@@ -20,7 +20,7 @@
  */
 (() => {
   const TAG = "pebs-ordnerstruktur-karte";
-  const VERSION = "1.15.2";
+  const VERSION = "1.15.3";
   const HERKUNFT = "peBs Ordnerstruktur";
   if (customElements.get(TAG)) return;
 
@@ -214,6 +214,8 @@
   // Anfang zu sehen ist ({ ganz: true }: das ganze Element, wenn es passt); nur Sprünge aus einer anderen Karte dürfen
   // mit { oben: true } an den oberen Rand. Erkannt werden Elemente am Merkmal (data-…, id, name, for, href; sonst Tag und
   // Klassen) und ihrer Nummer darunter – so übersteht der Halt das Neuzeichnen (innerHTML).
+  // „Weitere zeigen“ (Attribut data-pebs-weiter am Knopf, bei Umschaltern nur im zugeklappten Zustand): gehalten wird,
+  // was über dem Knopf steht, nicht der Knopf oder das Nächste – neue Zeilen wachsen nach unten, die Ansicht bleibt stehen.
   // Einbinden: PebsPosition.anbinden(this.shadowRoot) direkt nach attachShadow; mehrfaches Anbinden schadet nicht.
   class PebsPosition {
     static anbinden(wurzel) {
@@ -424,6 +426,9 @@
       kette.sort((a, b) => b.sel.includes("[") - a.sel.includes("["));
       const oben = this.obenFinden();
       if (oben) kette.push(oben); // zur Not: was oben im Bild ist
+      const weiter = pfad.find((n) => n?.nodeType === 1 && n.hasAttribute?.("data-pebs-weiter"));
+      const fest = weiter ? this.darueber(weiter) : null;
+      if (fest) kette.splice(0, kette.length, fest);
       if (!kette.length) return;
       PebsPosition.alle.add(this);
       this.anschliessen();
@@ -431,6 +436,18 @@
       this.halt = { kette, seit: jetzt, ende: jetzt + PebsPosition.FENSTER, max: jetzt + PebsPosition.MAX,
         hoehe: host.getBoundingClientRect().height || 0 };
       this.wecker();
+    }
+
+    // Was über einem Knopf „Weitere zeigen“ steht (am Knopf hochsteigen, bis davor etwas mit Merkmal kommt)
+    darueber(knopf) {
+      for (let n = knopf; n && n.getRootNode?.() === this.wurzel; n = n.parentElement) {
+        const oben = n.getBoundingClientRect().top;
+        for (let v = n.previousElementSibling; v; v = v.previousElementSibling) {
+          const k = v.getBoundingClientRect().bottom <= oben + 1 ? this.eintrag(v) : null;
+          if (k) return { ...k, danach: null, davor: null };
+        }
+      }
+      return null;
     }
 
     eintrag(el) {
@@ -3272,7 +3289,7 @@
         <div class="knoepfe"><button class="knopf klein" data-a="einlesen" data-z="${z}" data-pebs-ak${zd.job?.art === "einlesen" ? '="laeuft"' : ""} data-pebs-ak-text="Wird eingelesen …|Eingelesen|Nicht eingelesen" ${job ? "disabled" : ""}><ha-icon icon="mdi:refresh"></ha-icon>Neu einlesen</button>${anzahlSicher ? `<button class="knopf klein" data-a="alle_sicheren" data-z="${z}"><ha-icon icon="mdi:check-all"></ha-icon>Alle sicheren Empfehlungen anhaken (${zahl(anzahlSicher)})</button>` : ""}${m.size ? `<button class="knopf klein" data-a="auswahl_leeren" data-z="${z}"><ha-icon icon="mdi:close-box-multiple-outline"></ha-icon>Auswahl leeren</button>` : ""}</div>
         ${liste.length > 15 ? `<input type="search" data-a="suche" data-z="${z}" placeholder="${eins} suchen …" value="${esc(this._suche[z] || "")}">` : ""}
         ${liste.length ? `<div class="baum">${zeilen.join("")}</div>` : `<div class="leise">Alles ist schon in der neuen Struktur – nichts mehr aufzulösen.</div>`}${wgEmpf}
-        ${gezeigt >= max ? `<div class="knoepfe"><button class="knopf klein" data-a="mehr" data-k="${seitenKey}">Weitere anzeigen</button></div>` : ""}
+        ${gezeigt >= max ? `<div class="knoepfe"><button class="knopf klein" data-a="mehr" data-k="${seitenKey}" data-pebs-weiter>Weitere anzeigen</button></div>` : ""}
         <div class="knoepfe"><button class="knopf haupt" data-a="vorschau" data-z="${z}" ${job || !aktiv ? "disabled" : ""}><ha-icon icon="mdi:clipboard-search-outline"></ha-icon>Vorschau berechnen${aktiv ? ` (${zahl(aktiv)})` : ""}</button></div>
         <div class="leise">Die Vorschau ändert noch nichts. ${gmail ? "Doppelte Mails kommen in den Gmail-Papierkorb (30 Tage)." : "Duplikate kommen in den Ordner „_Duplikate“."} Jeder Lauf lässt sich rückgängig machen.</div>
         ${vorschau}${this._wechselHtml(z, zd)}${this._leerHtml(z, zd)}`;
@@ -3333,7 +3350,7 @@
         <div class="knoepfe"><button class="knopf klein" data-a="einlesen" data-z="${z}" data-pebs-ak${zd.job?.art === "einlesen" ? '="laeuft"' : ""} data-pebs-ak-text="Wird eingelesen …|Eingelesen|Nicht eingelesen" ${job ? "disabled" : ""}><ha-icon icon="mdi:refresh"></ha-icon>Neu einlesen</button>${u.size ? `<button class="knopf klein" data-a="umb_leeren" data-z="${z}"><ha-icon icon="mdi:close-box-multiple-outline"></ha-icon>Auswahl leeren</button>` : ""}</div>
         ${alle.length > 15 ? `<input type="search" data-a="suche3" data-z="${z}" placeholder="${eins} suchen …" value="${esc(this._suche3[z] || "")}">` : ""}
         ${alle.length ? `<div class="baum">${zeilen.join("")}</div>` : `<div class="leise">Keine ${viele} gefunden.</div>`}
-        ${gezeigt >= max ? `<div class="knoepfe"><button class="knopf klein" data-a="mehr" data-k="${seitenKey}">Weitere anzeigen</button></div>` : ""}
+        ${gezeigt >= max ? `<div class="knoepfe"><button class="knopf klein" data-a="mehr" data-k="${seitenKey}" data-pebs-weiter>Weitere anzeigen</button></div>` : ""}
         ${u.size > 1 ? `<div class="sammel"><input type="text" data-a="umb_ort_alle" data-z="${z}" list="ordner-${z}" placeholder="Ort für alle ${zahl(u.size)} angehakten"><button class="knopf klein" data-a="umb_alle" data-z="${z}"><ha-icon icon="mdi:folder-arrow-right-outline"></ha-icon>Für alle übernehmen</button></div>` : ""}
         <div class="knoepfe"><button class="knopf haupt" data-a="vorschau_umbau" data-z="${z}" ${job || !gueltig ? "disabled" : ""}><ha-icon icon="mdi:clipboard-search-outline"></ha-icon>Vorschau berechnen${gueltig ? ` (${zahl(gueltig)})` : ""}</button></div>
         <div class="leise">Die Vorschau ändert noch nichts. Es wird verschoben, nicht kopiert${gmail ? "; beim Zusammenführen kommen doppelte Mails in den Papierkorb" : "; beim Zusammenführen kommen Duplikate in den Ordner „_Duplikate“"}. Jeder Lauf lässt sich rückgängig machen.</div>
@@ -3472,7 +3489,7 @@
       else if (p?.eintraege) {
         const k = `p:${l.id}`;
         const max = SEITE * (this._seiten[k] || 1);
-        protokoll = `<ul class="liste">${p.eintraege.slice(0, max).map((e) => this._eintragHtml(e, gmail)).join("")}</ul>${p.eintraege.length > max ? `<div class="knoepfe"><button class="knopf klein" data-a="mehr" data-k="${k}">Weitere anzeigen</button></div>` : ""}${p.gesamt > p.eintraege.length ? `<div class="leise">Gezeigt: ${zahl(p.eintraege.length)} von ${zahl(p.gesamt)} Einträgen.</div>` : ""}`;
+        protokoll = `<ul class="liste">${p.eintraege.slice(0, max).map((e) => this._eintragHtml(e, gmail)).join("")}</ul>${p.eintraege.length > max ? `<div class="knoepfe"><button class="knopf klein" data-a="mehr" data-k="${k}" data-pebs-weiter>Weitere anzeigen</button></div>` : ""}${p.gesamt > p.eintraege.length ? `<div class="leise">Gezeigt: ${zahl(p.eintraege.length)} von ${zahl(p.gesamt)} Einträgen.</div>` : ""}`;
       }
       return `<div class="lauf offen">${kopf}<div class="ldetail">
         ${zchips.length ? `<div class="chips">${zchips.map((t) => `<span class="chip">${esc(t)}</span>`).join("")}</div>` : ""}
