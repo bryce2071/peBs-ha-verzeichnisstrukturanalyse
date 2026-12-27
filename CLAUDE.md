@@ -43,11 +43,18 @@
   WebDAV-Servers, ausgeführt und zurückgedreht (`plan.umkehren`) mit `_webdav_server()` (Zugang ohne Bereichswurzel).
   Duplikate wandern in den Duplikate-Ordner des Quell-Bereichs; `lauf["quarantaene"]` bleibt relativ zu dessen
   Wurzel, damit `duplikate_loeschen` unverändert gilt. Nach dem Lauf werden beide Bereiche neu eingelesen.
+  Erfahrung an der echten NAS (Dez 2026): MOVE eines Ordners zwischen zwei Freigaben antwortet manchmal mit 404
+  („Quelle fehlt“), obwohl die NAS ihn ganz oder bis auf einzelne Dateien verschoben hat – dann beide Bereiche neu
+  einlesen und Reste als einzelne Dateien nachholen, nicht den ganzen Ordner noch einmal.
 - Leere Ordner ab 1.11.0: `plan.leere_ordner` (rein, tiefste zuerst; Schutz: Eingang der Struktur und Import-Ordner
   von peBs Assistent aus dessen Optionen, `_eingang_schutz`), Modus „leer“ in `vorschau`, Ausführen
   `leere_entfernen` (Lauf-Art „leer“ nur mit `aufraeumen`-Schritten); ab 1.12.0 `vorschau` mit `ordner` = nur dort
   suchen (`plan["nur"]`). `_struktur_bereinigen` trägt gelöschte
   Strukturordner aus (`lauf["struktur_entfernt"]`, `vorschlag_abgewaehlt`), `_struktur_wieder` beim Rückgängigmachen.
+- Versteckte Einträge: `webdav.scannen` überspringt Ordner mit „#“, „@“, „.“ vorne (z. B. „#recycle“) und Dateien mit
+  „.“ vorne. Sie wandern bei Wechsel und Umbau nicht mit, zählen in keiner Liste, und `leer_loeschen` lässt Ordner mit
+  solchen Resten stehen („nicht leer (… z. B. „#recycle“)“) – Auflisten oder Löschen gibt es dafür nicht; dem Nutzer
+  sagen, dass dort noch Verstecktes liegt.
 - Einzelne Dateien löschen ab 1.13.0: Dienst `dateien_loeschen` (`ziel`, `dateien`; `DATEIEN_LOESCHEN_MAX`) nimmt nur
   Dateien aus `_baum` (vorher `einlesen`), nie Ordner oder etwas in System-/Duplikate-Ordnern; `webdav.datei_loeschen`
   prüft per PROPFIND, dass es eine Datei ist. Lauf-Art „dateien_loeschen“ mit `loeschen`-Schritten, ohne Rückgängig;
