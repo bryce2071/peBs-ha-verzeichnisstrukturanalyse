@@ -20,7 +20,7 @@
  */
 (() => {
   const TAG = "pebs-ordnerstruktur-karte";
-  const VERSION = "1.16.0";
+  const VERSION = "1.17.0";
   const HERKUNFT = "peBs Ordnerstruktur";
   if (customElements.get(TAG)) return;
 
@@ -2170,6 +2170,7 @@
             kontext: PebsWeitergeben.kuerzen([e.titel, e.text].filter(Boolean).join("\n\n"), 4000), text, wann,
             ...(stunden ? { stunden: Number(stunden) } : {}), pfad: `${window.location.pathname}${window.location.search}`.slice(0, 300),
             ...(f.auf ? { antwort_auf: f.auf } : {}), ...(e.erledigen ? { erledigen: e.erledigen } : {}),
+            ...(PebsWeitergeben.reiterVon(karte) ? { reiter: PebsWeitergeben.reiterVon(karte) } : {}),
           },
         });
         const a = (r && r.response) || {};
@@ -2183,6 +2184,77 @@
       } finally {
         el.disabled = false;
       }
+    }
+
+    // ---- Fragen an Claude zählen (orange Zahl am Eintrag, am Bereich und am Reiter)
+
+    static reiterVon(karte) {
+      try {
+        const r = karte && typeof karte.pebsReiter === "function" ? karte.pebsReiter() : "";
+        const t = String(r || "").trim();
+        return /^[^\s<>"'`\\/?#&]{1,40}$/.test(t) ? t : "";
+      } catch (x) {
+        return "";
+      }
+    }
+
+    static claudeWerte(karte) {
+      const h = karte && karte._hass;
+      const st = h && h.states && h.states[PebsWeitergeben.CLAUDE_SENSOR];
+      return (st && st.attributes) || {};
+    }
+
+    static claudeOffen(karte, ...eintraege) {
+      const s = PebsWeitergeben.claudeWerte(karte).claude_schluessel;
+      if (!s || typeof s !== "object") return 0;
+      return eintraege.flat(4).filter(Boolean).reduce((n, e) => {
+        const k = typeof e === "string" ? e : PebsWeitergeben.schluessel(e);
+        return n + (Number(s[k]) || 0);
+      }, 0);
+    }
+
+    static claudeAnzahl(karte, quelle, ...ids) {
+      return PebsWeitergeben.claudeOffen(karte, ids.flat(4).filter((id) => id !== undefined && id !== null && id !== "").map((id) => ({ id: String(id), quelle })));
+    }
+
+    static claudeJeReiter(karte, quelle, reiter = [], rest = reiter[0]) {
+      const r = PebsWeitergeben.claudeWerte(karte).claude_reiter;
+      const q = r && typeof r === "object" && r[quelle] && typeof r[quelle] === "object" ? r[quelle] : {};
+      const aus = {};
+      reiter.forEach((x) => { aus[x] = 0; });
+      Object.entries(q).forEach(([x, n]) => {
+        const ziel = Object.prototype.hasOwnProperty.call(aus, x) ? x : rest;
+        if (ziel !== undefined) aus[ziel] = (aus[ziel] || 0) + (Number(n) || 0);
+      });
+      return aus;
+    }
+
+    static claudeReiter(karte, quelle, reiter) {
+      const r = PebsWeitergeben.claudeWerte(karte).claude_reiter;
+      const q = r && typeof r === "object" ? r[quelle] : null;
+      if (!q || typeof q !== "object") return 0;
+      if (reiter === undefined || reiter === null) return Object.values(q).reduce((n, x) => n + (Number(x) || 0), 0);
+      return Number(q[String(reiter)]) || 0;
+    }
+
+    static claudeZahl(karte, n, opt = {}) {
+      const z = Number(n) || 0;
+      if (z <= 0) return "";
+      if (karte) PebsWeitergeben.binden(karte);
+      const titel = opt.titel || `${z === 1 ? "1 Frage" : `${z} Fragen`} an Claude – offen oder die Antwort noch nicht gesehen`;
+      return `<span class="pebs-claude-zahl" title="${PebsWeitergeben.esc(titel)}"><ha-icon icon="mdi:chat-question-outline"></ha-icon>${z > 99 ? "99+" : z}</span>`;
+    }
+
+    static claudeNeu(karte, hass) {
+      const st = hass && hass.states && hass.states[PebsWeitergeben.CLAUDE_SENSOR];
+      if (!karte || karte.__pebsClaudeObj === st) return false;
+      karte.__pebsClaudeObj = st;
+      const a = (st && st.attributes) || {};
+      const stand = JSON.stringify([a.claude_schluessel || null, a.claude_reiter || null]);
+      const erst = karte.__pebsClaudeStand === undefined;
+      if (karte.__pebsClaudeStand === stand) return false;
+      karte.__pebsClaudeStand = stand;
+      return !erst;
     }
 
     static zeitText(iso) {
@@ -2320,7 +2392,12 @@
   PebsWeitergeben.fragenCache = new Map(); // Herkunft → { zeit, liste, darf, sofort, naechster, laedt, karten, uhr }
   PebsWeitergeben.hinweise = new Map(); // Schlüssel → Hinweis nach dem Senden
   PebsWeitergeben.neuGezeigt = new Set(); // Antworten, die beim Zeigen neu waren (bleiben bis zum Neuladen markiert)
-  PebsWeitergeben.STIL = `.pebs-wg { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin:8px 0 2px; }
+  PebsWeitergeben.CLAUDE_SENSOR = "sensor.pebs_assistent_in_arbeit"; // Zahlen der Fragen an Claude (Assistent ab 1.97.0)
+  PebsWeitergeben.STIL = `.pebs-claude-zahl { display:inline-flex; align-items:center; justify-content:center; gap:2px; box-sizing:border-box;
+      min-width:20px; height:20px; padding:0 6px 0 4px; margin-inline-start:6px; border-radius:10px; font-size:12px; font-weight:600; line-height:1;
+      letter-spacing:0; vertical-align:middle; flex:none; white-space:nowrap; background:var(--accent-color, #ff9800); color:var(--text-accent-color, #fff); }
+    .pebs-claude-zahl ha-icon { --mdc-icon-size:13px; width:13px; height:13px; display:inline-flex; flex:none; margin:0; color:inherit; }
+    .pebs-wg { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin:8px 0 2px; }
     .pebs-wg .pebs-wg-knopf.pebs-wg-knopf { all:unset; box-sizing:border-box; display:inline-flex; align-items:center; gap:5px; min-height:30px;
       padding:4px 12px; margin:0; border-radius:16px; border:1px solid var(--divider-color, #ddd); font:inherit; font-size:.85rem; line-height:1.2;
       white-space:nowrap; color:var(--primary-color, #03a9f4); background:transparent; cursor:pointer; -webkit-user-select:none; user-select:none; }
@@ -2414,9 +2491,13 @@
     getCardSize() { return 12; }
     getGridOptions() { return { columns: 12, min_columns: 6 }; }
 
+    // Reiter für die Fragen an Claude (Baustein „Weitergeben“ schickt ihn mit)
+    pebsReiter() { return this._tab || ""; }
+
     set hass(hass) {
       const erst = !this._hass;
       this._hass = hass;
+      if (PebsWeitergeben.claudeNeu(this, hass) && !erst && this._d) this._render();
       if (erst) { this._laden(); this._abonnieren(); }
     }
 
@@ -2954,8 +3035,9 @@
       else if (!this._d) inhalt = `<div class="leise">Lädt …</div>`;
       else if (!ziele.length) inhalt = `<div class="leise">Weder Synology Drive noch Gmail eingerichtet – in den Einstellungen der Integration eine WebDAV-Verbindung oder ein IMAP-Postfach wählen.</div>`;
       else inhalt = this._tab === "laeufe" ? this._laeufeHtml(laeufe) : this._zielHtml(this._tab);
-      const reiter = [...ziele.map((z) => `<button class="${this._tab === z ? "an" : ""}" data-a="tab" data-t="${z}"><ha-icon icon="${ZIEL_ICON[z] || ZIEL_ICON.drive}"></ha-icon>${this._name(z)}${this._d?.ziele?.[z]?.job ? ' <ha-icon icon="mdi:progress-clock"></ha-icon>' : ""}</button>`),
-        `<button class="${this._tab === "laeufe" ? "an" : ""}" data-a="tab" data-t="laeufe"><ha-icon icon="mdi:format-list-checks"></ha-icon>Läufe <span class="zahl">${zahl(laeufe.length)}${laufend ? " · läuft" : ""}</span></button>`].join("");
+      const cz = PebsWeitergeben.claudeJeReiter(this, HERKUNFT, [...ziele, "laeufe"]); // Fragen an Claude je Reiter (ältere ohne Reiter beim ersten)
+      const reiter = [...ziele.map((z) => `<button class="${this._tab === z ? "an" : ""}" data-a="tab" data-t="${z}"><ha-icon icon="${ZIEL_ICON[z] || ZIEL_ICON.drive}"></ha-icon>${this._name(z)}${PebsWeitergeben.claudeZahl(this, cz[z])}${this._d?.ziele?.[z]?.job ? ' <ha-icon icon="mdi:progress-clock"></ha-icon>' : ""}</button>`),
+        `<button class="${this._tab === "laeufe" ? "an" : ""}" data-a="tab" data-t="laeufe"><ha-icon icon="mdi:format-list-checks"></ha-icon>Läufe <span class="zahl">${zahl(laeufe.length)}${laufend ? " · läuft" : ""}</span>${PebsWeitergeben.claudeZahl(this, cz.laeufe)}</button>`].join("");
       const meldung = (this._meldung ? `<div class="banner ${this._meldung.fehler ? "fehler" : "hinweis"}"><div class="zeile"><ha-icon icon="${this._meldung.fehler ? "mdi:alert-circle-outline" : "mdi:information-outline"}"></ha-icon>${esc(this._meldung.text)}</div></div>` : "")
         + (this._d?.version && this._d.version !== VERSION ? `<div class="banner hinweis"><div class="zeile"><ha-icon icon="mdi:update"></ha-icon>Karte ${esc(VERSION)}, Integration ${esc(this._d.version)} – bitte Home Assistant neu starten bzw. die Seite neu laden.</div></div>` : "");
       const scroll = window.scrollY;
@@ -3010,6 +3092,7 @@
         "Jeder Lauf steht unter „Läufe“ und lässt sich dort rückgängig machen.",
         "<b>Markieren und kopieren:</b> Texte und Zahlen lange antippen (Handy, Tablet) oder mit der Maus ziehen bzw. doppelt klicken – dann wie gewohnt kopieren. Solange etwas markiert ist, aktualisiert sich die Karte nicht, damit die Markierung bleibt; danach holt sie es nach.",
         "<b>✕ zum Leeren:</b> Steht in einem Such- oder Eingabefeld etwas, zeigt es rechts ein ✕ – in Suchfeldern immer, in den anderen Feldern, während du darin schreibst (am Rechner auch beim Darüberfahren). Ein Tipp darauf leert das Feld; ein Suchfeld leert sich, ohne dass die Tastatur aufgeht. Strg+Z holt den Text gleich danach zurück. Datum und Uhrzeit haben kein ✕.",
+        "<b>Fragen an Claude als orange Zahl (neu in 1.17):</b> Fragst du Claude unter einem Vorschlag, einer Vorschau oder einem Lauf, steht eine orange Zahl mit Sprechblase am Reiter, an dem du gefragt hast, an der Vorschau bzw. am Lauf und am Knopf „Claude fragen“ – vom Absenden, bis du die Antwort gesehen hast. Links im Menü zählt sie unter „Fragen an Claude“ (peBs Menü-Zahlen, ausgeschaltet grau).",
         "<b>Zuletzt aktualisiert (neu in 1.16):</b> Beim ⟳ steht immer mit Datum und Uhrzeit, wann die Daten zuletzt geholt wurden. Drückst du darauf, dreht es sich, bis es fertig ist – danach steht dort die neue Zeit.",
         "<b>Einlesen:</b> Drückst du „Vorhandenes einlesen“ bzw. „Neu einlesen“, dreht sich das ⟳ und ein Lichtstreifen läuft über den Knopf („Wird eingelesen …“), bis das Einlesen im Hintergrund fertig ist. Danach steht dort kurz „Eingelesen“ mit ✓ (grün) – klappt es nicht, „Nicht eingelesen“ (rot) mit dem Grund. Läuft das Einlesen schon, dreht sich der Knopf ebenfalls.",
         `<b>Weitergeben und fragen:</b> Unter dem Vorschlag bzw. der angelegten Struktur, den Empfehlungen für Vorhandenes, jeder Vorschau und jedem aufgeklappten Lauf stehen <b>Kopieren</b>, <b>Teilen</b>, <b>Als Aufgabe</b> und <b>Claude fragen</b>. Teilen schickt den Text an eine App (in der Android-App von Home Assistant „Teilen mit …“, dort „Nur einmal“ wählen), Als Aufgabe öffnet das Formular von peBs Familienaufgaben vorausgefüllt (Tag #Ordnung, danach steht dort „Als Aufgabe angelegt: …“ mit Link – auf jedem Gerät, erledigte mit „erledigt“ dahinter), Claude fragen schickt die Frage samt Text an den peBs Assistenten – die Antwort steht darunter. Claude antwortet dort nur; geändert wird weiter nichts ohne dein OK. Dabei gehen ${gmail ? "Labelnamen" : "Ordnernamen"} an Claude – nur, wenn du fragst. Unter der letzten Antwort von Claude steht <b>Antworten</b> (neu in 1.15): Das Feld öffnet sich genau dort, und Claude sieht beim Antworten seine Antwort davor.`,
@@ -3420,7 +3503,7 @@
         : umbau
         ? `Ich habe die Vorschau geprüft. ${gmail ? "Labels werden umbenannt bzw. verschoben; beim Zusammenführen kommen doppelte Mails in den Papierkorb." : "Ordner werden umbenannt bzw. verschoben; beim Zusammenführen kommen Duplikate in den Ordner „_Duplikate“."}`
         : `Ich habe die Vorschau geprüft. ${gmail ? "Labels werden umsortiert, doppelte Mails kommen in den Papierkorb." : "Dateien werden verschoben, Duplikate kommen in den Ordner „_Duplikate“, leere alte Ordner werden gelöscht."}`;
-      return `<div class="box"><div class="boxkopf"><ha-icon icon="mdi:clipboard-check-outline"></ha-icon>Vorschau · gilt bis ${esc(zeit(v.gueltig_bis))}</div>
+      return `<div class="box"><div class="boxkopf"><ha-icon icon="mdi:clipboard-check-outline"></ha-icon>Vorschau · gilt bis ${esc(zeit(v.gueltig_bis))}${PebsWeitergeben.claudeZahl(this, PebsWeitergeben.claudeAnzahl(this, HERKUNFT, `${z}:vorschau:${v.erstellt}`))}</div>
         <div class="leise">Berechnet ${esc(zeit(v.erstellt))}${v.geprueft ? ` · ${mz(v.geprueft, "Datei", "Dateien")} auf Duplikate geprüft` : ""}.</div>
         <div class="chips">${chips.map(([i, t]) => `<span class="chip"><ha-icon icon="${i}"></ha-icon>${t}</span>`).join("")}</div>
         ${hinweise ? `<ul class="liste">${hinweise}</ul>` : ""}
@@ -3465,7 +3548,7 @@
       const offen = this._offen.has(key);
       const [stText, stFarbe] = STATUS[l.status] || [l.status, "var(--secondary-text-color)"];
       const kopf = `<div class="lkopf" data-a="auf" data-k="${key}"><ha-icon class="art" icon="${LAUF_ICON[l.art] || "mdi:playlist-check"}"></ha-icon>
-        <div class="lmitte"><div class="ltitel">${esc(this._name(l.ziel))} · ${esc(l.titel)}<span class="status" style="background:${stFarbe}">${esc(stText)}</span>${l.rueckgaengig === "erledigt" ? '<span class="marke">rückgängig gemacht</span>' : ""}</div>
+        <div class="lmitte"><div class="ltitel">${esc(this._name(l.ziel))} · ${esc(l.titel)}${PebsWeitergeben.claudeZahl(this, PebsWeitergeben.claudeAnzahl(this, HERKUNFT, `lauf:${l.id}`))}<span class="status" style="background:${stFarbe}">${esc(stText)}</span>${l.rueckgaengig === "erledigt" ? '<span class="marke">rückgängig gemacht</span>' : ""}</div>
         <div class="ltext">${esc(zeit(l.ende || l.start))}${l.text ? ` · ${esc(l.text)}` : ""}</div></div><ha-icon class="lpfeil" icon="mdi:chevron-right"></ha-icon></div>`;
       if (!offen) return `<div class="lauf">${kopf}</div>`;
       const job = !!this._d?.ziele?.[l.ziel]?.job;
