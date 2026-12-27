@@ -38,8 +38,8 @@ def _umgebung(postfach: Postfach | None = None) -> tuple[HomeAssistant, NAS, Con
     nas.drive(dateien)
     hass.sitzung = nas
     hass.config_entries.liste += [
-        ConfigEntry("webdav", {"url": nas.basis, "username": "peter", "password": "x"}, entry_id="w1",
-                    title="peter@nas"),
+        ConfigEntry("webdav", {"url": nas.basis, "username": "admin", "password": "x"}, entry_id="w1",
+                    title="admin@nas"),
         ConfigEntry("pebs_kk_leistungen", options={"drive_ordner": "/home/Drive/Gesundheit"}, entry_id="kk",
                     title="peBs Krankenkassenleistungen"),
     ]

@@ -183,3 +183,14 @@ Bereich verschieben“), `vorschau` (mit `modus: aufloesen`, `umbau`, `wechsel` 
 Aufträge, Vorschau, vorhandene Ordner und Läufe), `dateien` (Dateien vorhandener Ordner mit Ziel nach den Regeln) und
 `ablageorte` (siehe oben). `ziel` ist `drive`, `gemeinsam` oder `gmail`. Die Felder beschreibt die Dienst-Ansicht in
 Home Assistant.
+
+## Lizenz
+
+MIT – siehe [LICENSE](LICENSE).
+
+## Haftungsausschluss
+
+Privates Hobbyprojekt – kostenlos und ohne Gewähr. Die Nutzung erfolgt auf eigene Gefahr; prüfe Ergebnisse und
+Einstellungen selbst, bevor du dich darauf verlässt.
+
+*Private hobby project, provided free of charge and without any warranty – use at your own risk.*

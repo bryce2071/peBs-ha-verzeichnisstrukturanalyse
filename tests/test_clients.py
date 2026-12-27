@@ -12,7 +12,7 @@ from pebs_ordnerstruktur.webdav import FehltWebDav, GibtEsSchon, WebDav, WebDavF
 
 
 def _dav(nas: NAS) -> WebDav:
-    return WebDav(nas, nas.basis, "peter", "geheim", "/home/Drive", auth=object())
+    return WebDav(nas, nas.basis, "admin", "geheim", "/home/Drive", auth=object())
 
 
 async def test_scannen_ohne_systemordner() -> None:
