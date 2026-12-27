@@ -11,6 +11,12 @@
 - Ohne neue Nummer gibt es kein Release, und der Marketplace in Home Assistant bietet kein Update an; die Action schlägt dann fehl. Tags und Releases nicht von Hand anlegen oder verschieben.
 - In Home Assistant installieren: warten, bis GitHub das Release in der Liste zeigt (`gh api repos/bryce2071/pebs-ha-verzeichnisstrukturanalyse/releases --jq '.[0].tag_name'`), dann im Marketplace `update_information` und `download` für dieses Repo, danach Home Assistant neu starten.
 
+## Erklärungen in der Karte
+
+- Jede neue oder geänderte Funktion auch in den zugeklappten Erklärungen der Karte beschreiben – „Wichtig zu wissen“ je Bereich (`_hilfeAllgemein(ziel)`), „So funktioniert's“ in den Punkten 1–3 (Schlüssel `p1:<ziel>` …) und bei den Läufen (`_hilfeLaeufe`) –, damit man sie später nachlesen kann.
+- Auf jeder beteiligten Seite: Nutzt eine Funktion eine andere peBs-Integration (z. B. Import-Ordner und Pfade des peBs Assistenten), auch dort in deren Karte erklären.
+- Baustein `_hilfe(key, titel, punkte, nachsatz)` über `_klappe("h:<key>", "hilfe", …)`; Aufgeklapptes bleibt beim Neuzeichnen offen. Eingebaut am 7.12.2026 (1.2.0).
+
 ## Datenschutz
 
 - Das Repo ist öffentlich: keine echten Ordner-, Datei- oder Labelnamen, Mailadressen, Pfade der NAS oder Zugangsdaten in Code, Tests, Kommentaren oder Commits. Beispiele in `tests/beispiele.py` sind frei erfunden.
@@ -68,6 +74,7 @@
 - Home-Assistant-Teil: `koordinator.py` (Abläufe im Hintergrund, Läufe mit Protokoll in eigenen Stores, Rückgängig), `__init__.py` (Dienste, Websocket `pebs_ordnerstruktur/daten`, `/abonnieren`, `/lauf`), `config_flow.py`, `button.py`, `sensor.py`, `diagnostics.py`, Karte in `frontend/`.
 - Tests: `tests/ha_attrappe.py` (Home-Assistant-Schnittstellen), `tests/nas.py` (WebDAV im Speicher), `tests/postfach.py` (Gmail im Speicher); `tests/test_ablauf.py` und `tests/test_umbau.py` spielen ganze Läufe samt Rückgängig durch.
 - Neue Stichwörter in `ordnung.py` immer normalisiert (ä→ae …) und mit Blick auf Fallen („bank“ in „Datenbank“, „steuer“ in „Heizungssteuerung“) – dafür gibt es `nicht`; Testfall in `tests/test_logik.py` ergänzen.
+- In `translations/*.json` keine geschweiften Klammern in Beschreibungen – Home Assistant liest `{…}` als Platzhalter (seit 1.0.1; `tests/test_paket.py` prüft das).
 
 ## Wo die Karte liegt
 
