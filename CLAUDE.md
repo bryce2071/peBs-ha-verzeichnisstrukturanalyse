@@ -62,6 +62,13 @@
 - Tests: `tests/ha_attrappe.py` (Home-Assistant-Schnittstellen), `tests/nas.py` (WebDAV im Speicher), `tests/postfach.py` (Gmail im Speicher); `tests/test_ablauf.py` und `tests/test_umbau.py` spielen ganze Läufe samt Rückgängig durch.
 - Neue Stichwörter in `ordnung.py` immer normalisiert (ä→ae …) und mit Blick auf Fallen („bank“ in „Datenbank“, „steuer“ in „Heizungssteuerung“) – dafür gibt es `nicht`; Testfall in `tests/test_logik.py` ergänzen.
 
+## Wo die Karte liegt
+
+- Seit 24.12.2026 im Dashboard „Sonstiges“, Tab „Ordnerstruktur“ (`/dashboard-sonstiges/ordnerstruktur`); vorher im
+  Dashboard „Persönlicher Assistent“ (`/pebs-assistent/ordnerstruktur`), dort gibt es den Tab nicht mehr.
+- „Sonstiges“ ist anders als der Assistent nicht auf Admins beschränkt: Der Tab ist für alle zu sehen, die
+  Websocket-Befehle bleiben aber Admins vorbehalten (`require_admin` in `__init__.py`).
+
 ## Position halten (gemeinsamer Baustein)
 
 - `PebsPosition` steht vor den übrigen gemeinsamen Bausteinen und ist in allen peBs-Karten gleich (zuletzt aus peBs
