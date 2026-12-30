@@ -20,7 +20,7 @@
  */
 (() => {
   const TAG = "pebs-ordnerstruktur-karte";
-  const VERSION = "1.17.1";
+  const VERSION = "1.18.0";
   const HERKUNFT = "peBs Ordnerstruktur";
   if (customElements.get(TAG)) return;
 
@@ -956,6 +956,57 @@
       });
     }
   }
+
+  // ------------------------------------------------------------------ Auswahllisten von A bis Z (gleich in allen peBs-Karten)
+  // Regel des Nutzers (30.12.2026): Auswahllisten sind alphabetisch von A bis Z sortiert – deutsch, Groß/klein egal, Umlaute
+  // beim Grundbuchstaben, Zahlen nach ihrem Wert. Sortiert werden alle <datalist> (Vorschläge beim Tippen) und jedes
+  // <select> mit dem Attribut data-pebs-az. Oben bleiben Einträge mit leerem Wert („alle“, „automatisch“, „bitte wählen“),
+  // unten Einträge zum Neuanlegen (Wert beginnt mit „+“ oder „__“, oder ist „-“). Die Auswahl bleibt erhalten. Kein
+  // data-pebs-az bekommen Listen mit eigener Reihenfolge: Zeiträume, Jahre, Sortierung, Zustand, Einheiten, Stufen.
+  // Eine <datalist> mit eigener Reihenfolge bekommt data-pebs-az="aus".
+  // Einbinden: PebsAz.anbinden(shadowRoot) – auch für Fenster mit eigener Wurzel; mehrfaches Anbinden schadet nicht.
+  class PebsAz {
+    static vergleich(a, b) {
+      return String(a ?? "").localeCompare(String(b ?? ""), "de", { sensitivity: "base", numeric: true });
+    }
+
+    static ordnen(wurzel) {
+      for (const liste of wurzel.querySelectorAll("select[data-pebs-az], datalist")) {
+        if (liste.getAttribute("data-pebs-az") === "aus") continue;
+        const wahl = liste.tagName === "SELECT";
+        const vorher = wahl ? liste.value : null;
+        let bewegt = false;
+        for (const eltern of [liste, ...liste.querySelectorAll("optgroup")]) {
+          const alt = [...eltern.children].filter((o) => o.tagName === "OPTION");
+          if (alt.length < 2) continue;
+          const neu = alt.map((o, i) => {
+            const wert = o.hasAttribute("value") ? o.getAttribute("value") : o.textContent.trim();
+            const rang = !wahl ? 1 : wert === "" ? 0 : /^(\+|__)|^-$/.test(wert) ? 2 : 1;
+            return { o, i, rang, text: (wahl ? o.textContent : wert || o.textContent).trim() };
+          }).sort((a, b) => a.rang - b.rang || (a.rang === 1 ? PebsAz.vergleich(a.text, b.text) : 0) || a.i - b.i).map((x) => x.o);
+          if (neu.every((o, i) => o === alt[i])) continue;
+          const platz = alt.map((o) => { const p = document.createComment(""); eltern.replaceChild(p, o); return p; });
+          platz.forEach((p, i) => eltern.replaceChild(neu[i], p));
+          bewegt = true;
+        }
+        if (bewegt && wahl && liste.value !== vorher) liste.value = vorher;
+      }
+    }
+
+    static anbinden(wurzel) {
+      if (!wurzel || PebsAz.gebunden.has(wurzel) || typeof MutationObserver === "undefined") return;
+      PebsAz.gebunden.add(wurzel);
+      const beobachter = new MutationObserver(() => lauf());
+      const lauf = () => {
+        beobachter.disconnect(); // das eigene Umsortieren nicht wieder beobachten
+        try { PebsAz.ordnen(wurzel); } catch (_e) { /* eine Liste, die sich nicht sortieren lässt, bleibt, wie sie ist */ }
+        beobachter.observe(wurzel, { childList: true, subtree: true });
+      };
+      lauf();
+    }
+  }
+  PebsAz.gebunden = new WeakSet();
+  // ------------------------------------------------------------------ Ende „Auswahllisten von A bis Z“
 
   // ------------------------------------------------------------------ ✕ zum Leeren (gleich in allen peBs-Karten)
   // Jedes Eingabe- und Suchfeld (Text, Zahl, Suche, E-Mail, Telefon, Passwort, mehrzeilig) zeigt rechts ein ✕, sobald etwas
@@ -2455,6 +2506,7 @@
       PebsPosition.anbinden(this.shadowRoot);
       this._mk = new PebsMarkieren(this.shadowRoot);
       PebsLeeren.anbinden(this.shadowRoot); // ✕ zum Leeren in allen Eingabe- und Suchfeldern
+      PebsAz.anbinden(this.shadowRoot); // Auswahllisten von A bis Z
       PebsAktualisieren.anbinden(this.shadowRoot); // animierte Aktualisieren-Knöpfe
       this._d = null;
       this._fehler = null;
@@ -3095,6 +3147,7 @@
       punkte.push(
         "Jeder Lauf steht unter „Läufe“ und lässt sich dort rückgängig machen.",
         "<b>Markieren und kopieren:</b> Texte und Zahlen lange antippen (Handy, Tablet) oder mit der Maus ziehen bzw. doppelt klicken – dann wie gewohnt kopieren. Solange etwas markiert ist, aktualisiert sich die Karte nicht, damit die Markierung bleibt; danach holt sie es nach.",
+        "<b>Auswahllisten von A bis Z (neu in 1.18):</b> Auswahllisten mit Namen – zum Beispiel Personen, Kategorien, Konten oder Gruppen – sind alphabetisch sortiert, ebenso die Vorschläge, die beim Tippen in einem Feld erscheinen. Umlaute stehen bei ihrem Grundbuchstaben (Ä bei A), Groß- und Kleinschreibung spielt keine Rolle. Einträge wie „alle“, „automatisch“ oder „bitte wählen“ bleiben oben, ein Eintrag zum Neuanlegen bleibt unten. Listen mit eigener Reihenfolge – Zeiträume, Jahre, Sortierung, Zustand, Einheiten – bleiben, wie sie sind.",
         "<b>✕ zum Leeren:</b> Steht in einem Such- oder Eingabefeld etwas, zeigt es rechts ein ✕ – in Suchfeldern immer, in den anderen Feldern, während du darin schreibst (am Rechner auch beim Darüberfahren). Ein Tipp darauf leert das Feld; ein Suchfeld leert sich, ohne dass die Tastatur aufgeht. Strg+Z holt den Text gleich danach zurück. Datum und Uhrzeit haben kein ✕.",
         "<b>Fragen an Claude als orange Zahl (neu in 1.17):</b> Fragst du Claude unter einem Vorschlag, einer Vorschau oder einem Lauf, steht eine orange Zahl mit Sprechblase am Reiter, an dem du gefragt hast, an der Vorschau bzw. am Lauf und am Knopf „Claude fragen“ – vom Absenden, bis du die Antwort gesehen hast. Links im Menü zählt sie unter „Fragen an Claude“ (peBs Menü-Zahlen, ausgeschaltet grau).",
         "<b>Zuletzt aktualisiert (neu in 1.16):</b> Beim ⟳ steht immer mit Datum und Uhrzeit, wann die Daten zuletzt geholt wurden. Drückst du darauf, dreht es sich, bis es fertig ist – danach steht dort die neue Zeit.",
@@ -3344,7 +3397,7 @@
           let zielWahl;
           if (sel.art === "bleibt") zielWahl = `<select disabled><option>${gmail ? "Label bleibt, wie und wo es ist" : "Ordner bleibt, wie und wo er ist"}</option></select>`;
           else if (sel.art === "je_datei") zielWahl = `<select disabled><option>${gmail ? "Ziel je Mail" : "Ziel je Datei"} (Unklares → ${esc(zd.auffang || "Eingang")})</option></select>`;
-          else zielWahl = `<select data-a="zielwahl" data-z="${z}" data-p="${esc(k.pfad)}">${optionen.map((p) => `<option value="${esc(p)}" ${!eigen && p === sel.ziel ? "selected" : ""}>${esc(p)}</option>`).join("")}<option value="__eigen__" ${eigen ? "selected" : ""}>${gmail ? "Anderes oder neues Label …" : "Anderer oder neuer Ordner …"}</option></select>`;
+          else zielWahl = `<select data-pebs-az data-a="zielwahl" data-z="${z}" data-p="${esc(k.pfad)}">${optionen.map((p) => `<option value="${esc(p)}" ${!eigen && p === sel.ziel ? "selected" : ""}>${esc(p)}</option>`).join("")}<option value="__eigen__" ${eigen ? "selected" : ""}>${gmail ? "Anderes oder neues Label …" : "Anderer oder neuer Ordner …"}</option></select>`;
           unten = `<div class="wahl">${artWahl}${zielWahl}</div>`;
           if (fest && sel.art !== "bleibt") unten += `<div class="ziel-text"><ha-icon icon="mdi:pin-outline" class="grau"></ha-icon> ${mz(fest, "Datei hat", "Dateien haben")} ein festes Ziel (z. B. von Claude im Chat eingeordnet) – das gilt vor der Empfehlung, die Vorschau zeigt es. <button class="knopf klein" data-a="feste_weg" data-z="${z}" data-p="${esc(k.pfad)}"><ha-icon icon="mdi:pin-off-outline"></ha-icon>Feste Ziele verwerfen</button></div>`;
           if (eigen) {
