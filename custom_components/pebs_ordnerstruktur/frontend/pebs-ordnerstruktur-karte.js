@@ -20,7 +20,7 @@
  */
 (() => {
   const TAG = "pebs-ordnerstruktur-karte";
-  const VERSION = "1.19.1";
+  const VERSION = "1.20.0";
   const HERKUNFT = "peBs Ordnerstruktur";
   if (customElements.get(TAG)) return;
 
@@ -86,6 +86,18 @@
     .zahl { background: var(--secondary-background-color); color: var(--primary-text-color); border-radius: 10px;
       padding: 0 7px; font-size: 0.85em; }
     .reiter button.an .zahl { background: rgba(255,255,255,.25); color: inherit; }
+    /* Kleines Fragezeichen am Abschnitt (gleich in allen peBs-Karten mit Abschnitts-Erklärungen) */
+    .hk-knopf { flex: none; align-self: center; width: 40px; height: 40px; margin: -9px -8px -9px auto; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--success-color, #43a047); cursor: pointer; display: inline-grid; place-items: center; font: inherit; vertical-align: middle; }
+    .hk-knopf ha-icon, h2 .hk-knopf ha-icon, h3 .hk-knopf ha-icon, h4 .hk-knopf ha-icon { --mdc-icon-size: 22px; color: var(--success-color, #43a047); }
+    .hk-knopf:hover, .hk-knopf:focus-visible { background: color-mix(in srgb, var(--success-color, #43a047) 18%, transparent); outline: none; }
+    .hk-kopf { display: flex; align-items: center; gap: 6px; }
+    .ueberschrift > .hk-knopf { margin: -4px 0; }
+    .hk-text { margin: 6px 0 8px; border: 2px solid var(--success-color, #43a047); border-radius: 10px; overflow: hidden; background: color-mix(in srgb, var(--success-color, #43a047) 9%, var(--card-background-color, #fff)); font-weight: 400; text-align: left; }
+    .hk-text[hidden] { display: none; }
+    .hk-inhalt { padding: 8px 12px; font-size: 13px; line-height: 1.45; color: var(--primary-text-color); }
+    .hk-inhalt ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 5px; } .hk-inhalt p { margin: 6px 0 0; } .hk-inhalt b { font-weight: 600; }
+    .hk-zu { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 26px; margin: 0; padding: 2px 12px; border: 0; border-radius: 0; background: var(--success-color, #43a047); color: #fff; font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; text-align: left; --mdc-icon-size: 16px; }
+    .hk-zu ha-icon { color: #fff; --mdc-icon-size: 16px; }
     .abschnitt { border-top: 1px solid var(--divider-color); padding: 10px 0 4px; }
     .abschnitt:first-of-type { border-top: none; }
     .ueberschrift { display: flex; align-items: center; gap: 8px; cursor: pointer; user-select: none; min-height: 32px; }
@@ -3407,6 +3419,40 @@
       return `<details class="${klasse}" data-k="${key}" ${this._offen.has(key) ? "open" : ""}><summary>${summary}</summary>${inhalt}</details>`;
     }
 
+    /* Kleines Fragezeichen am Abschnitt (ab 1.20.0, Wunsch des Nutzers vom 31.12.2026, gleich in allen peBs-Karten mit
+       Abschnitts-Erklärungen): Die Erklärung eines einzelnen Abschnitts steht nicht oben hinter dem großen Fragezeichen,
+       sondern hinter einem kleinen grünen Fragezeichen rechts in der Überschrift des Abschnitts. Liefert { knopf, text }:
+       knopf gehört in die Überschrift, text direkt darunter. Tippen öffnet und schließt ohne Neuzeichnen; was offen ist,
+       bleibt beim Neuzeichnen offen (_hkOffen). */
+    _hilfeK(key, titel, punkte, nachsatz = "") {
+      const liste = (punkte || []).filter(Boolean);
+      if (!liste.length && !nachsatz) return { knopf: "", text: "" };
+      if (!this._hkOffen) {
+        this._hkOffen = new Set();
+        (this.shadowRoot || this).addEventListener("click", (ev) => {
+          const b = ev.target && ev.target.closest ? ev.target.closest("[data-hk]") : null;
+          if (!b) return;
+          ev.preventDefault();
+          ev.stopPropagation();
+          const k = b.dataset.hk, auf = !this._hkOffen.has(k), wurzel = this.shadowRoot || this;
+          if (auf) this._hkOffen.add(k); else this._hkOffen.delete(k);
+          wurzel.querySelectorAll(".hk-knopf").forEach((x) => {
+            if (x.dataset.hk !== k) return;
+            x.classList.toggle("an", auf);
+            x.setAttribute("aria-expanded", String(auf));
+            const i = x.querySelector("ha-icon");
+            if (i) i.setAttribute("icon", auf ? "mdi:help-circle" : "mdi:help-circle-outline");
+          });
+          wurzel.querySelectorAll(".hk-text").forEach((x) => { if (x.dataset.hkText === k) x.hidden = !auf; });
+        }, true);
+      }
+      const auf = this._hkOffen.has(String(key));
+      const k = String(key).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+      const knopf = `<button type="button" class="hk-knopf${auf ? " an" : ""}" data-hk="${k}" aria-expanded="${auf}" aria-label="Erklärung: ${titel}" title="Erklärung: ${titel}"><ha-icon icon="${auf ? "mdi:help-circle" : "mdi:help-circle-outline"}"></ha-icon></button>`;
+      const text = `<div class="hk-text" data-hk-text="${k}"${auf ? "" : " hidden"}><div class="hk-inhalt"><ul>${liste.map((p) => `<li>${p}</li>`).join("")}</ul>${nachsatz ? `<p>${nachsatz}</p>` : ""}</div><button type="button" class="hk-zu" data-hk="${k}"><ha-icon icon="mdi:chevron-up"></ha-icon>Zuklappen</button></div>`;
+      return { knopf, text };
+    }
+
     _hilfe(key, titel, punkte, nachsatz = "") {
       const html = this._klappe(`h:${key}`, "hilfe", `<ha-icon icon="mdi:help-circle-outline"></ha-icon>${titel}<ha-icon class="pfeil" icon="mdi:chevron-down"></ha-icon>`,
         `<div class="hilfe-text"><ul>${punkte.map((x) => `<li>${x}</li>`).join("")}</ul>${nachsatz ? `<p>${nachsatz}</p>` : ""}</div>`);
@@ -3418,6 +3464,7 @@
     _hilfeAllgemein(z) {
       const gmail = z === "gmail";
       const punkte = [
+        "<b>Kleines Fragezeichen am Abschnitt (neu in 1.20):</b> Die Erklärung zu einem einzelnen Abschnitt steht jetzt direkt dort – hinter dem kleinen grünen <b>Fragezeichen</b> rechts in seiner Überschrift (bei „1 · Neue Struktur“, „2 · Vorhandenes auflösen“ und „3 · … umbenennen oder verschieben“, sobald der Abschnitt aufgeklappt ist). Tippen öffnet sie grün umrandet direkt darunter, ein zweiter Tipp oder „Zuklappen“ schließt sie. Das große Fragezeichen über der Karte erklärt weiter die Karte als Ganzes.",
         "<b>Fragezeichen und Zahnrad (neu in 1.19):</b> Alle Erklärungen stehen jetzt hinter dem <b>Fragezeichen</b> rechts über der Karte – immer nur die zu dem, was gerade offen ist, und darunter „Allgemein“. Das <b>Zahnrad</b> daneben öffnet die Einstellungen; bei dieser Karte sind das die Schalter „Im Menü mitzählen“. Nur die beiden Zeichen öffnen. Der Bereich geht direkt darunter auf (Erklärungen grün, Einstellungen blau umrandet) und lässt sich oben und unten über die Zeile mit dem Pfeil schließen.",
         "<b>Auf- und Zuklappen (neu in 1.19):</b> Jede aufklappbare Zeile zeigt rechts einen Doppelpfeil und reagiert auf ganzer Breite. Ist sie offen, steht an ihrem Ende die Zeile „Zuklappen“; ein Tipp auf die offene Überschrift schließt sie ebenfalls. Neu in 1.19.1: Aufklappbare Zeilen sind hinterlegt (zugeklappt grau, offen hellgrün bzw. in den Einstellungen hellblau) und schmaler, in den Einstellungen gibt es keine Trennlinien und Leerräume mehr vor den Überschriften, und die Versionsnummer steht rechts in der Kopfzeile neben dem Pfeil.",
         "<b>Ohne dein OK ändert sich nichts.</b> Einlesen, Überlegen und Vorschau lesen nur. Geändert wird erst mit „OK – Struktur anlegen“, „Jetzt auflösen“ oder „Jetzt umbenennen/verschieben“.",
@@ -3456,7 +3503,7 @@
 
     _hilfePunkt1(z) {
       const gmail = z === "gmail";
-      return this._hilfe(`p1:${z}`, "1 · Neue Struktur – so funktioniert's", [
+      return this._hilfeK(`p1:${z}`, "1 · Neue Struktur – so funktioniert's", [
         `„Struktur neu überlegen“ liest ${gmail ? "alle Labels und eine Stichprobe der neuesten Mails (Absender, Betreff)" : "alle Ordner und Dateinamen"} und schlägt daraus eine Struktur vor – direkt in Home Assistant, ohne KI-Dienst und ohne Kosten.`,
         `Hauptbereiche für den Haushalt kommen immer, ${gmail ? "Unterlabels" : "Unterordner"} und weitere Bereiche nur, wenn dein Bestand dafür spricht – Steuern zum Beispiel nach Jahren.`,
         `Häkchen weg = wird nicht angelegt. Stift = umbenennen. Plus = ${gmail ? "Unterlabel" : "Unterordner"} ergänzen. „Änderungen verwerfen“ holt den ursprünglichen Vorschlag zurück.`,
@@ -3470,7 +3517,7 @@
     _hilfePunkt2(z) {
       const gmail = z === "gmail";
       if (gmail) {
-        return this._hilfe(`p2:${z}`, "2 · Vorhandenes auflösen – so funktioniert's", [
+        return this._hilfeK(`p2:${z}`, "2 · Vorhandenes auflösen – so funktioniert's", [
           "Hier stehen alle Labels außerhalb der neuen Struktur, jedes mit Empfehlung (sicher, wahrscheinlich oder unklar) und Begründung. Anhaken, was aufgelöst werden soll – Art und Ziel lassen sich ändern.",
           "<b>Inhalt übernehmen</b>: Die Mails bekommen das Ziel-Label statt des alten.",
           "<b>Als Unterordner</b>: Das Label wandert mit seinem Namen unter das Ziel.",
@@ -3483,7 +3530,7 @@
           "Unter der Liste (Empfehlungen der obersten Labels) und unter der Vorschau: <b>Kopieren</b>, <b>Teilen</b>, <b>Als Aufgabe</b> und <b>Claude fragen</b>.",
         ]);
       }
-      return this._hilfe(`p2:${z}`, "2 · Vorhandenes auflösen – so funktioniert's", [
+      return this._hilfeK(`p2:${z}`, "2 · Vorhandenes auflösen – so funktioniert's", [
         "Hier stehen alle Ordner außerhalb der neuen Struktur, jeder mit Empfehlung (sicher, wahrscheinlich oder unklar) und Begründung. Anhaken, was aufgelöst werden soll – Art und Ziel lassen sich ändern.",
         "<b>Inhalt übernehmen</b>: Der Inhalt kommt direkt ins Ziel. Was eindeutig in einen Unterordner des Ziels gehört, landet dort.",
         "<b>Als Unterordner</b>: Der Ordner wandert mit seinem Namen ins Ziel, zum Beispiel „AXA“ → „02 Versicherungen/AXA“.",
@@ -3506,7 +3553,7 @@
     _hilfePunkt3(z) {
       const gmail = z === "gmail";
       const [wort, worte] = gmail ? ["Label", "Labels"] : ["Ordner", "Ordner"];
-      return this._hilfe(`p3:${z}`, `3 · ${worte} umbenennen oder verschieben – so funktioniert's`, [
+      return this._hilfeK(`p3:${z}`, `3 · ${worte} umbenennen oder verschieben – so funktioniert's`, [
         `Unabhängig von der neuen Struktur: einen oder mehrere ${worte} anhaken und einen neuen Namen und/oder Ort eintragen. Ort leer heißt „bleibt, wo ${gmail ? "es" : "er"} ist“, „/“ heißt „oberste Ebene“. Beim Tippen werden vorhandene ${worte} vorgeschlagen.`,
         `Unter jedem angehakten ${wort} steht, was passiert: umbenennen, verschieben, beides oder zusammenführen – und ob ${gmail ? "ein Label" : "ein Ordner"} neu angelegt wird.`,
         `Mit „Für alle übernehmen“ bekommen alle angehakten ${worte} auf einmal denselben Ort.`,
@@ -3533,9 +3580,10 @@
       ]);
     }
 
-    _abschnitt(key, icon, titel, zusatz, inhalt) {
+    _abschnitt(key, icon, titel, zusatz, inhalt, hk = null) {
       const offen = this._offen.has(key);
-      return `<div class="abschnitt"><div class="ueberschrift" data-a="auf" data-k="${key}"><ha-icon icon="${icon}"></ha-icon><span class="t">${titel}</span>${zusatz ? `<span class="zusatz">${zusatz}</span>` : ""}<ha-icon class="pfeil" icon="${offen ? ICON_AUF : ICON_ZU}"></ha-icon></div>${offen ? `<div class="inhalt">${inhalt}</div>` : ""}</div>`;
+      if (hk && offen) inhalt = hk.text + inhalt; // kleines Fragezeichen (ab 1.20.0): nur am offenen Abschnitt
+      return `<div class="abschnitt"><div class="ueberschrift" data-a="auf" data-k="${key}"><ha-icon icon="${icon}"></ha-icon><span class="t">${titel}</span>${zusatz ? `<span class="zusatz">${zusatz}</span>` : ""}${hk && offen ? hk.knopf : ""}<ha-icon class="pfeil" icon="${offen ? ICON_AUF : ICON_ZU}"></ha-icon></div>${offen ? `<div class="inhalt">${inhalt}</div>` : ""}</div>`;
     }
 
     _jobHtml(z, job) {
@@ -3559,18 +3607,18 @@
       const [eins, viele] = gmail ? ["Label", "Labels"] : ["Ordner", "Ordner"];
       teile.push(this._abschnitt("s1", "mdi:file-tree-outline", "1 · Neue Struktur",
         offenerVorschlag ? `Vorschlag · ${mz(n, eins, viele)} angehakt` : s ? `angelegt am ${zeit(s.angelegt)}` : "noch nichts überlegt",
-        this._hilfePunkt1(z) + this._vorschlagHtml(z, zd)));
+        this._vorschlagHtml(z, zd), this._hilfePunkt1(z)));
       const sel = [...(this._sel[z] || new Map()).values()];
       const aktiv = sel.filter((x) => x.art !== "bleibt").length;
       const bleibt = sel.length - aktiv;
       const vorschau = zd.vorschau ? (zd.vorschau.modus || "aufloesen") : null;
       teile.push(this._abschnitt("s2", "mdi:folder-move-outline", "2 · Vorhandenes auflösen",
         s ? `${mz(aktiv, eins, viele)} ausgewählt${bleibt ? ` · ${zahl(bleibt)} bleibt` : ""}${vorschau === "aufloesen" ? " · Vorschau da" : ""}` : "erst nach dem Anlegen",
-        this._hilfePunkt2(z) + this._bestandHtml(z, zd)));
+        this._bestandHtml(z, zd), this._hilfePunkt2(z)));
       const auftraege = this._umbauListe(z).length;
       teile.push(this._abschnitt("s3", "mdi:folder-swap-outline", `3 · ${gmail ? "Labels" : "Ordner"} umbenennen oder verschieben`,
         `${auftraege ? mz(auftraege, "Auftrag", "Aufträge") : "unabhängig von der neuen Struktur"}${vorschau === "umbau" ? " · Vorschau da" : ""}`,
-        this._hilfePunkt3(z) + this._umbauHtml(z, zd)));
+        this._umbauHtml(z, zd), this._hilfePunkt3(z)));
       const pfade = [...new Set([...(zd.bestand?.alle || []).map((o) => o.pfad), ...this._strukturPfade(z)])].sort((a, b) => a.localeCompare(b, "de")).slice(0, 3000);
       teile.push(`<datalist id="ordner-${z}">${pfade.map((x) => `<option value="${esc(x)}"></option>`).join("")}</datalist>`);
       return teile.join("");
